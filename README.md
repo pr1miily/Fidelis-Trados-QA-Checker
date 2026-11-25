@@ -198,7 +198,7 @@ How the plugin package is built: `npm run plugin:build` builds the UI into `plug
 
 ## Known limitations
 
-- Translation memories are listed but not looked up by QA.
+- Translation memories are looked up only inside Trados Studio, and only when the *Translation memory consistency* check is on (off by default: every segment is searched in every TM).
 - In Korean and other languages written with spaces, a missing space between two words cannot be detected (word boundaries are unknown).
 - A plain decimal that could also be a date (e.g. 4.5 without a unit) is not reported by the number-format check.
 - Termbase checks need Trados Studio (its terminology providers and GroupShare login); they do not run in the browser preview.
