@@ -1,0 +1,56 @@
+# Dependencies and build output
+node_modules/
+dist/
+.vite/
+*.log
+
+# Packages: only the latest plug-in package is published (backups, previous installs, Intune bundles stay local)
+release/*
+!release/Fidelis.sdlplugin
+
+# Internal deployment scripts, tool output and tests (the tests hold client text)
+deploy/
+graphify-out/
+tests/
+plugin/*/Martell.TradosPlugin.Tests/
+
+# Generated documentation PDFs (npm run docs:pdf); the legal PDF is kept: the UI build ships it as legal.pdf
+docs/pdf/*
+!docs/pdf/Fidelis — Legal, Privacy & Compliance Documentation.pdf
+
+# Local editor and tool settings
+.vs/
+.claude/
+
+# Client projects and local test data: never committed
+reference files/
+Reference Files/
+Settings & Templates/
+
+# Internal audit notes, unused leftovers and design sources
+AUDIT-*.md
+DIAGNOSTICS-*.md
+PluginManifest.xml
+asset/
+
+# Intermediate HTML of npm run docs:pdf
+docs/pdf/.build/
+
+# The user guide site, built by npm run guide:build from user-guide/
+user-guide/site/
+
+# TypeScript incremental build info
+*.tsbuildinfo
+
+# Diagnostic exports and logs saved into the folder (they can hold file names and paths)
+martell-log-*
+martell-diagnostics-*
+*.jsonl
+
+# Secrets and signing keys: never committed (Martell.snk is the plug-in's private strong-name key)
+.env
+.env.*
+*.pfx
+*.p12
+*.pem
+*.snk

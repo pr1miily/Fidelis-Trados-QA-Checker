@@ -1,0 +1,61 @@
+{
+  "product": "Fidelis",
+  "title": "Fidelis User Guide",
+  "footer": "Fidelis User Guide · for translators, reviewers and project managers using Fidelis in Trados Studio 2024 · Screenshots show demo data (fictional projects).",
+  "welcome": {
+    "title": "How can we help?",
+    "text": "Learn how to check, understand and fix translations with Fidelis, step by step. Search above, pick a task below, or browse the topics."
+  },
+  "goals": [
+    { "label": "I want to check my translations", "icon": "✅", "article": "run-qa" },
+    { "label": "I want to check approved terminology", "icon": "📖", "article": "terminology" },
+    { "label": "I want to find inconsistent translations", "icon": "🔁", "article": "consistency" },
+    { "label": "I want to understand a QA finding", "icon": "💡", "article": "explain-findings" },
+    { "label": "I want to correct a translation", "icon": "✏️", "article": "fix-translation" },
+    { "label": "I want to see the context of a segment", "icon": "🔍", "article": "translation-context" },
+    { "label": "I want to compare previous QA results", "icon": "🕘", "article": "qa-history" },
+    { "label": "I want to understand translation quality", "icon": "📊", "article": "analytics" },
+    { "label": "I want to identify potential risks", "icon": "⚠️", "article": "risk" },
+    { "label": "I want to check whether my delivery is ready", "icon": "🚚", "article": "readiness" },
+    { "label": "I want to send a QA report", "icon": "📄", "article": "reports" },
+    { "label": "I want to check files from outside my project", "icon": "📥", "article": "external-files" }
+  ],
+  "categories": [
+    {
+      "id": "start-here",
+      "title": "Start here",
+      "description": "What Fidelis is, how to open it, and a first tour.",
+      "articles": ["welcome", "install-and-open", "first-walkthrough", "main-interface"]
+    },
+    {
+      "id": "getting-started",
+      "title": "Getting started",
+      "description": "Choose a project, its translation resources, and find your way around.",
+      "articles": ["open-a-project", "translation-resources", "main-sections", "navigation", "settings"]
+    },
+    {
+      "id": "check-and-fix",
+      "title": "Using Fidelis: check and fix",
+      "description": "Run QA checks, review what Fidelis finds and correct translations.",
+      "articles": ["run-qa", "choose-checks", "review-findings", "explain-findings", "fix-translation", "terminology", "consistency", "translation-context", "external-files", "ai-review"]
+    },
+    {
+      "id": "track-and-deliver",
+      "title": "Using Fidelis: track and deliver",
+      "description": "Follow quality over time, spot risks and approve deliveries.",
+      "articles": ["qa-history", "analytics", "risk", "monitoring", "readiness", "reports"]
+    },
+    {
+      "id": "troubleshooting",
+      "title": "Troubleshooting",
+      "description": "Practical solutions to common problems.",
+      "articles": ["trouble-start", "trouble-qa", "trouble-editing", "getting-help"]
+    },
+    {
+      "id": "reference",
+      "title": "FAQ and glossary",
+      "description": "Short answers and plain-language definitions.",
+      "articles": ["faq", "glossary"]
+    }
+  ]
+}

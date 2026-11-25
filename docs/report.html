@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fidelis 0.18 Audit</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+/* Layout: one reading column of ledger sections; summary first, evidence after; wide tables scroll in place. */
+:root {
+  --bg: #f6f7f9;
+  --panel: #ffffff;
+  --ink: #18202a;
+  --muted: #5a6573;
+  --line: #d9dee5;
+  --accent: #1f5fae;
+  --accent-soft: #e4edf8;
+  --ok: #17803d;
+  --ok-soft: #e3f3e8;
+  --warn: #9a5b00;
+  --warn-soft: #fbf0dc;
+  --bad: #b42318;
+  --bad-soft: #fbe6e4;
+  --code: #eef1f5;
+  --font-display: "IBM Plex Sans Condensed", "Segoe UI", "Arial Narrow", sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-data: "IBM Plex Mono", "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111418; --panel: #181c22; --ink: #e5e9ee; --muted: #9aa5b2; --line: #2c333c;
+    --accent: #7fb0f0; --accent-soft: #1c2a3d; --ok: #5cc985; --ok-soft: #15281d; --warn: #f0b85a; --warn-soft: #2e2413;
+    --bad: #f08a80; --bad-soft: #321a18; --code: #20262e; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111418; --panel: #181c22; --ink: #e5e9ee; --muted: #9aa5b2; --line: #2c333c;
+  --accent: #7fb0f0; --accent-soft: #1c2a3d; --ok: #5cc985; --ok-soft: #15281d; --warn: #f0b85a; --warn-soft: #2e2413;
+  --bad: #f08a80; --bad-soft: #321a18; --code: #20262e; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 var(--font-body); }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 40px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 40px; }
+header.top { display: grid; gap: 14px; }
+.eyebrow { font: 600 12px/1 var(--font-data); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(30px, 5vw, 44px); font-weight: 700; }
+h2 { font-size: 24px; font-weight: 600; }
+h3 { font-size: 17px; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+.lede { font-size: 17px; color: var(--muted); }
+code, .mono { font-family: var(--font-data); font-size: 0.86em; }
+code { background: var(--code); padding: 1px 5px; border-radius: 3px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.verdict { display: grid; grid-template-columns: auto 1fr; gap: 18px 24px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-left: 6px solid var(--warn); border-radius: 8px; padding: 20px 22px; }
+.verdict-chip { font: 700 14px/1 var(--font-data); letter-spacing: 0.05em; color: var(--warn); background: var(--warn-soft); padding: 10px 14px; border-radius: 4px; white-space: nowrap; }
+.verdict p { color: var(--ink); }
+@media (max-width: 640px) { .verdict { grid-template-columns: 1fr; } }
+
+.meta { display: flex; flex-wrap: wrap; gap: 6px 18px; font: 13px/1.4 var(--font-data); color: var(--muted); }
+
+section { display: grid; gap: 16px; min-width: 0; }
+.section-head { display: grid; gap: 6px; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+.section-head p { color: var(--muted); font-size: 14px; }
+
+.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.fig { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; display: grid; gap: 4px; align-content: start; }
+.fig .num { font: 600 28px/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
+.fig .label { font-size: 13px; color: var(--muted); }
+.fig .src { font: 11px/1.35 var(--font-data); color: var(--muted); }
+
+.table-box { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-width: 0; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+th { font: 600 12px/1.3 var(--font-data); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); background: var(--bg); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td.n { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+
+.pill { display: inline-block; font: 600 11px/1.5 var(--font-data); padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+.pill.ok { color: var(--ok); background: var(--ok-soft); }
+.pill.warn { color: var(--warn); background: var(--warn-soft); }
+.pill.bad { color: var(--bad); background: var(--bad-soft); }
+.pill.info { color: var(--accent); background: var(--accent-soft); }
+
+.bar { display: grid; grid-template-columns: 150px 1fr 70px; gap: 10px; align-items: center; font-size: 13px; }
+.bar-track { height: 10px; background: var(--code); border-radius: 2px; overflow: hidden; }
+.bar-fill { height: 100%; background: var(--accent); }
+.bars { display: grid; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px; }
+@media (max-width: 520px) { .bar { grid-template-columns: 1fr; gap: 4px; } }
+
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.two > * { min-width: 0; }
+.note { font-size: 13px; color: var(--muted); }
+.diagram { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px; overflow-x: auto; }
+.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.shots figure { margin: 0; display: grid; gap: 6px; }
+.shots img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 4px; }
+.shots figcaption { font-size: 12.5px; color: var(--muted); }
+ol.docs { margin: 0; padding-left: 20px; columns: 2 260px; column-gap: 32px; font-size: 14px; }
+ol.docs li { break-inside: avoid; margin-bottom: 4px; }
+footer { font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 14px; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">Product audit · Trados Studio 2024 plug-in</div>
+    <h1>Fidelis 0.18.0 audit</h1>
+    <p class="lede">Remediation, verification and documentation of the QA plug-in for Trados Studio 2024. Every figure on this page comes from a test run, the plug-in's diagnostic log or the code of this release.</p>
+    <div class="meta"><span>Audited 2026-10-18 → 19</span><span>Trados 18.1.4.6694</span><span>Windows 11 26200</span><span>branch audit-0.18</span></div>
+  </header>
+
+  <div class="verdict">
+    <span class="verdict-chip">CONDITIONALLY READY</span>
+    <p>Rule-based QA, review, closed-file editing and logging work in real Trados with no open Critical or High defect in those areas. AI review, Fix with AI and Sign in with ChatGPT are implemented and tested against mocks only; they stay off by default until a provider is verified.</p>
+  </div>
+
+  <section id="dashboard">
+    <div class="section-head"><h2>Dashboard</h2><p>Results of the final regression on 2026-10-19, after the last code change.</p></div>
+    <div class="figures">
+      <div class="fig"><span class="num">132/132</span><span class="label">TypeScript tests passed</span><span class="src">npm test · 15 files</span></div>
+      <div class="fig"><span class="num">56/56</span><span class="label">Plug-in tests passed</span><span class="src">npm run plugin:test · Trados assemblies, 32-bit</span></div>
+      <div class="fig"><span class="num">158/158</span><span class="label">End-to-end harness checks</span><span class="src">simulated Trados host · 20 groups</span></div>
+      <div class="fig"><span class="num">0</span><span class="label">Known dependency vulnerabilities</span><span class="src">npm audit</span></div>
+      <div class="fig"><span class="num">15</span><span class="label">Defects fixed</span><span class="src">DEF-01, 02, 04–16</span></div>
+      <div class="fig"><span class="num">6</span><span class="label">Open items</span><span class="src">2 High · 3 Medium · 1 Info</span></div>
+      <div class="fig"><span class="num">49</span><span class="label">Features inventoried</span><span class="src">12 observed in real Trados</span></div>
+      <div class="fig"><span class="num">37</span><span class="label">QA checks</span><span class="src">28 per segment · 4 cross-segment · 5 AI</span></div>
+    </div>
+  </section>
+
+  <section id="verification">
+    <div class="section-head"><h2>How each area was verified</h2><p>A feature can carry several levels. "Trados" means seen in the plug-in's log during a real Trados session.</p></div>
+    <div class="table-box"><table>
+      <thead><tr><th>Area</th><th>Features</th><th>Trados</th><th>Automated</th><th>Harness</th><th>Unverified</th></tr></thead>
+      <tbody>
+        <tr><td>Projects and files</td><td class="n">7</td><td class="n">4</td><td class="n">3</td><td class="n">5</td><td class="n">0</td></tr>
+        <tr><td>QA</td><td class="n">12</td><td class="n">3</td><td class="n">9</td><td class="n">5</td><td class="n">0</td></tr>
+        <tr><td>Results and review</td><td class="n">7</td><td class="n">0</td><td class="n">2</td><td class="n">7</td><td class="n">0</td></tr>
+        <tr><td>Editing and Trados actions</td><td class="n">7</td><td class="n">1</td><td class="n">5</td><td class="n">5</td><td class="n">0</td></tr>
+        <tr><td>AI</td><td class="n">8</td><td class="n">2 partial</td><td class="n">4 + 3 mocked</td><td class="n">3</td><td class="n">2</td></tr>
+        <tr><td>Reports, diagnostics, settings</td><td class="n">8</td><td class="n">2</td><td class="n">3</td><td class="n">6</td><td class="n">0</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Seen in real Trados: project list (36 <code>listProjects</code> calls), QA runs #1, #3 and #4 with 0 failed checks and 0 unreadable files, two closed-file edits with backups, the content-approval prompt, and an OpenAI API-key request whose <em>no credits</em> answer (HTTP 429) was reported correctly as <em>AI review not run</em>.</p>
+  </section>
+
+  <section id="open">
+    <div class="section-head"><h2>Open items</h2><p>What stands between this build and an unconditional release.</p></div>
+    <div class="table-box"><table>
+      <thead><tr><th>ID</th><th>Item</th><th>Severity</th><th>Next step</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">DEF-03</td><td>Two real <em>Sign in with ChatGPT</em> attempts timed out after 5 minutes; no redirect reached the loopback listener.</td><td><span class="pill bad">High</span></td><td>Retry with 0.18.0, which logs every stage and shows OpenAI's error.</td></tr>
+        <tr><td class="mono">VER-01</td><td>No AI provider verified with a successful live review.</td><td><span class="pill bad">High</span></td><td>Test each provider in use with a funded key on approved content.</td></tr>
+        <tr><td class="mono">VER-02</td><td>End-to-end harness lives outside the repository (its project copies hold client content).</td><td><span class="pill warn">Medium</span></td><td>Rebuild on synthetic projects and commit.</td></tr>
+        <tr><td class="mono">VER-03</td><td>Open-document edits, batch tasks and reports not yet seen in real Trados (the termbase check worked on GroupShare in an earlier version).</td><td><span class="pill warn">Medium</span></td><td>30-minute manual check on a project copy before release.</td></tr>
+        <tr><td class="mono">PERF-01</td><td>Real runs: 220 segments in 63 s, 502 in 120–124 s, while the checks take under a second. Time goes to bridge reads and GroupShare termbase search.</td><td><span class="pill warn">Medium</span></td><td>Log per-stage durations; batch or cache termbase searches.</td></tr>
+        <tr><td class="mono">SEC-07</td><td>Plug-in not Authenticode- or RWS AppStore-signed.</td><td><span class="pill info">Info</span></td><td>Organisation decision.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="fixed">
+    <div class="section-head"><h2>Fixed in 0.18.0</h2><p>Each fix has a test or a recorded check.</p></div>
+    <div class="table-box"><table>
+      <thead><tr><th>ID</th><th>Fix</th><th>Severity</th><th>Verified by</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">DEF-01</td><td>French typography no longer asks for a space before the <code>%</code> of <code>%d</code> or <code>%1$s</code></td><td><span class="pill warn">Medium</span></td><td>regression test, probe</td></tr>
+        <tr><td class="mono">DEF-02</td><td>Full-width <code>５０％</code> and <code>＋</code> count as <code>%</code> and <code>+</code></td><td><span class="pill warn">Medium</span></td><td>regression test, probe</td></tr>
+        <tr><td class="mono">DEF-04</td><td>German <code>die die</code>, Dutch <code>dat dat</code> allowed; Swiss <code>1’299.00</code> read as one number</td><td><span class="pill warn">Medium</span></td><td>2 regression tests</td></tr>
+        <tr><td class="mono">DEF-05</td><td>Plug-in tests no longer write to the user's diagnostic log</td><td><span class="pill info">Low</span></td><td>plugin:test</td></tr>
+        <tr><td class="mono">DEF-06</td><td>ChatGPT sign-in: Cancel, stage logging, OpenAI's error text, 60 s per call</td><td><span class="pill warn">Medium</span></td><td>CancelWhileWaiting, ErrorDescription</td></tr>
+        <tr><td class="mono">DEF-07</td><td>A run started right after Save uses the new AI settings</td><td><span class="pill warn">Medium</span></td><td>harness AI group</td></tr>
+        <tr><td class="mono">DEF-08</td><td>Unused temperature and cost-per-run settings removed</td><td><span class="pill info">Low</span></td><td>typecheck, tests</td></tr>
+        <tr><td class="mono">DEF-09</td><td>Edit backups named to the millisecond, newest 20 per file kept</td><td><span class="pill warn">Medium</span></td><td>PrunesBackups</td></tr>
+        <tr><td class="mono">DEF-10</td><td>Long file names wrap at <code>. _ # -</code></td><td><span class="pill info">Low</span></td><td>screenshots</td></tr>
+        <tr><td class="mono">DEF-11</td><td>About shows the installed plug-in version</td><td><span class="pill info">Low</span></td><td>screenshot</td></tr>
+        <tr><td class="mono">DEF-12</td><td><code>plugin:install</code> refuses while Trados runs; keeps the replaced package</td><td><span class="pill warn">Medium</span></td><td>code review</td></tr>
+        <tr><td class="mono">DEF-13</td><td>Minimum step display 60 ms instead of 160 ms</td><td><span class="pill info">Low</span></td><td>benchmark</td></tr>
+        <tr><td class="mono">DEF-14</td><td>Two redundant warnings removed from QA Results and Projects (user request)</td><td><span class="pill info">Low</span></td><td>harness D1, W2</td></tr>
+        <tr><td class="mono">DEF-15</td><td>README no longer claims <code>.sdlxliff</code> files are never written</td><td><span class="pill info">Low</span></td><td>review</td></tr>
+        <tr><td class="mono">DEF-16</td><td>Demo mode lists the live AI functions instead of outdated "Planned" ones</td><td><span class="pill info">Low</span></td><td>screenshot</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="accuracy">
+    <div class="section-head"><h2>QA rule accuracy</h2><p>Hand-written probes run against the real check functions.</p></div>
+    <div class="two">
+      <div class="table-box"><table>
+        <thead><tr><th>Probe</th><th>Before</th><th>After</th></tr></thead>
+        <tbody>
+          <tr><td>Correct translations flagged (35 cases, 22 locales)</td><td class="n">8</td><td class="n">2</td></tr>
+          <tr><td>Seeded errors missed (18 cases)</td><td class="n">0</td><td class="n">0</td></tr>
+        </tbody>
+      </table></div>
+      <p class="note">The two remaining flags are <code>untranslated.identical</code> on brand strings that were deliberately left identical: correct findings. The four false-positive patterns became regression tests in <code>tests/segmentChecks.test.ts</code>.</p>
+    </div>
+  </section>
+
+  <section id="performance">
+    <div class="section-head"><h2>Performance</h2><p>QA engine with the default profile on synthetic en-US → fr-FR files, no file I/O, no termbase, no AI. Node 24.15.0.</p></div>
+    <div class="bars" role="img" aria-label="Run time by number of segments: 5,000 segments 1.18 s, 50,000 segments 7.70 s, 100,000 segments 19.63 s">
+      <div class="bar"><span>5,000 segments</span><div class="bar-track"><div class="bar-fill" style="width: 6%"></div></div><span class="mono">1.18 s</span></div>
+      <div class="bar"><span>50,000 segments</span><div class="bar-track"><div class="bar-fill" style="width: 39.2%"></div></div><span class="mono">7.70 s</span></div>
+      <div class="bar"><span>100,000 segments</span><div class="bar-track"><div class="bar-fill" style="width: 100%"></div></div><span class="mono">19.63 s</span></div>
+    </div>
+    <p class="note">Peak throughput 6,495 segments per second; heap growth 93 MB at 100,000 segments. UI bundle 865,532 bytes (259,660 gzipped); plug-in package 1,206,795 bytes.</p>
+  </section>
+
+  <section id="ai">
+    <div class="section-head"><h2>AI providers</h2><p>Implemented providers and how far each one has been verified.</p></div>
+    <div class="table-box"><table>
+      <thead><tr><th>Provider</th><th>Sign-in</th><th>Mocked tests</th><th>Live</th></tr></thead>
+      <tbody>
+        <tr><td>OpenAI</td><td>API key</td><td><span class="pill ok">pass</span></td><td><span class="pill warn">reached provider</span> no credit on the test account</td></tr>
+        <tr><td>OpenAI</td><td>Sign in with ChatGPT</td><td><span class="pill ok">pass</span></td><td><span class="pill bad">unverified</span> DEF-03</td></tr>
+        <tr><td>Google Gemini</td><td>API key</td><td><span class="pill ok">pass</span></td><td><span class="pill bad">unverified</span></td></tr>
+        <tr><td>Anthropic Claude</td><td>API key</td><td><span class="pill ok">pass</span></td><td><span class="pill bad">unverified</span></td></tr>
+        <tr><td>xAI Grok</td><td>API key</td><td><span class="pill ok">pass</span></td><td><span class="pill bad">unverified</span> route checked</td></tr>
+        <tr><td>Alibaba Qwen</td><td>API key</td><td><span class="pill ok">pass</span></td><td><span class="pill bad">unverified</span> route checked</td></tr>
+        <tr><td>DeepSeek</td><td>API key</td><td><span class="pill ok">pass</span></td><td><span class="pill bad">unverified</span> route checked</td></tr>
+        <tr><td>Moonshot Kimi</td><td>API key</td><td><span class="pill ok">pass</span></td><td><span class="pill bad">unverified</span> route checked</td></tr>
+        <tr><td>Azure OpenAI, custom endpoint</td><td>API key</td><td><span class="pill ok">pass</span></td><td><span class="pill bad">unverified</span></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="architecture">
+    <div class="section-head"><h2>Architecture</h2><p>One React UI, three hosts. Inside Trados the page talks to the plug-in over a WebView2 message bridge with 35 methods.</p></div>
+    <div class="diagram">
+<pre class="mermaid">
+flowchart LR
+  subgraph Trados["Trados Studio 2024 process"]
+    VC["MartellViewController<br/>view + ribbon"] --> HC["MartellHostControl<br/>WebView2, https://martell.local"]
+    HC <--> HB["HostBridge<br/>35 methods + events"]
+    HB --> SDK["Trados SDK<br/>projects, Editor, file types,<br/>terminology, batch tasks"]
+    HB --> FA["ReadOnlyFileAccess<br/>BilingualFiles"]
+    HB --> AG["AiGateway / ChatGptAccount<br/>DPAPI keys"]
+    HB --> LOG["MartellLog"]
+  end
+  HC --- UI["React UI<br/>Zustand store, services,<br/>QA engine (pure)"]
+  AG --> AIP["AI providers<br/>official HTTPS origins"]
+  SDK --> GS["GroupShare<br/>via Trados login"]
+</pre>
+    </div>
+    <div class="diagram">
+<pre class="mermaid">
+flowchart TD
+  A["Load project"] --> B["Read files read-only<br/>SHA-256 fingerprint"]
+  B --> C["Category stages<br/>untranslated, tags, placeholders, numbers,<br/>spacing, punctuation, symbols, case,<br/>repeats, length, custom rules"]
+  C --> D["Consistency across files"]
+  D --> E{"Termbase in project<br/>and inside Trados?"}
+  E -- yes --> F["Termbase search"]
+  E -- no --> G["Skipped with reason"]
+  F --> H{"AI on and connected?"}
+  G --> H
+  H -- yes --> I["AI review in batches"]
+  H -- no --> J["Skipped with reason"]
+  I --> K["Verify fingerprints unchanged"]
+  J --> K
+  K --> L["Compile run; skipped checks never count as passed"]
+</pre>
+    </div>
+  </section>
+
+  <section id="ux">
+    <div class="section-head"><h2>Interface</h2><p>Real application in demo mode with fictional data, 1440 × 900.</p></div>
+    <div class="shots">
+      <figure><img src="images/qa-results.png" alt="QA Results screen with findings table and filters"><figcaption>QA Results: tiles, filters and the findings table.</figcaption></figure>
+      <figure><img src="images/qa-results-details.png" alt="Issue details panel next to the findings table"><figcaption>Issue details with source, translation and actions.</figcaption></figure>
+      <figure><img src="images/projects.png" alt="Projects screen with file list"><figcaption>Projects: files, statistics and resources.</figcaption></figure>
+      <figure><img src="images/ai-settings.png" alt="AI Settings screen"><figcaption>AI Settings: provider, model, data sent, limits.</figcaption></figure>
+    </div>
+    <div class="table-box"><table>
+      <thead><tr><th>ID</th><th>UI finding</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">UX-05</td><td>A finished run is announced twice (sidebar card and toast); the toast covers the last visible table row.</td><td><span class="pill warn">open</span></td></tr>
+        <tr><td class="mono">UX-06</td><td>KPI tile sub-labels are cut with an ellipsis at 1440 px.</td><td><span class="pill warn">open</span></td></tr>
+        <tr><td class="mono">UX-07</td><td>The project path in the Projects header wraps at arbitrary characters.</td><td><span class="pill warn">open</span></td></tr>
+        <tr><td class="mono">UX-08</td><td>Demo-mode Translation view shows an error state instead of an explanation.</td><td><span class="pill warn">open</span></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="security">
+    <div class="section-head"><h2>Security and privacy</h2><p>No Critical or High security finding.</p></div>
+    <div class="table-box"><table>
+      <thead><tr><th>Control</th><th>State</th></tr></thead>
+      <tbody>
+        <tr><td>QA reads files with <code>FileAccess.Read</code> and proves it with SHA-256 before and after each run</td><td><span class="pill ok">in place</span></td></tr>
+        <tr><td>Bridge answers only <code>https://martell.local</code>; navigation away is cancelled; CSP <code>script-src 'self'</code></td><td><span class="pill ok">in place</span></td></tr>
+        <tr><td>API keys and ChatGPT tokens encrypted with DPAPI, never sent to the page or the log</td><td><span class="pill ok">in place</span></td></tr>
+        <tr><td>Keys sent only to each provider's official origins; look-alike hosts refused</td><td><span class="pill ok">tested</span></td></tr>
+        <tr><td>Segment text sent to a provider only after per-provider approval</td><td><span class="pill ok">in place</span></td></tr>
+        <tr><td>Edits: write, verify, back up, replace; newest 20 backups per file</td><td><span class="pill ok">tested</span></td></tr>
+        <tr><td>Reports never overwrite; CSV formula injection neutralised</td><td><span class="pill ok">tested</span></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="docs">
+    <div class="section-head"><h2>Documentation</h2><p>39 Markdown pages in <code>docs/</code>, built into four PDFs and one ZIP in <code>docs/pdf/</code> by <code>npm run docs:pdf</code>.</p></div>
+    <ol class="docs">
+      <li>Complete Application Documentation</li>
+      <li>User Manual</li>
+      <li>Technical &amp; Developer Guide</li>
+      <li>Product Audit Report</li>
+      <li>Architecture: overview, eight system diagrams, modules</li>
+      <li>Rule reference for all 37 QA checks</li>
+      <li>Trados SDK integration and the 35 bridge methods</li>
+      <li>AI providers, authentication, GroupShare, MCP evaluation</li>
+      <li>Setup, codebase, data models, configuration, extension, build</li>
+      <li>Security, test strategy and results, compatibility</li>
+      <li>Defect register, traceability, release readiness</li>
+    </ol>
+  </section>
+
+  <footer>Fidelis 0.18.0 · audit report generated 2026-10-19 · nothing was pushed, installed or run on production projects during the audit.</footer>
+</div>
+
+<!-- Diagrams render when the repository dependencies are installed (npm install). -->
+<script src="../node_modules/mermaid/dist/mermaid.min.js"></script>
+<script>if (window.mermaid) mermaid.initialize({ startOnLoad: true, theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "neutral", securityLevel: "strict" });</script>
+</body>
+</html>

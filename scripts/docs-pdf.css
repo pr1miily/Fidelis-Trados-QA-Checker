@@ -1,0 +1,104 @@
+/* Print styles of the documentation PDFs (scripts/docs-pdf.mjs). %HEADER%, %VERSION% and %DATE% are filled in. */
+@page {
+  size: A4;
+  margin: 20mm 16mm 18mm 16mm;
+  @top-left { content: "%HEADER%"; font: 600 7.5pt "Segoe UI", sans-serif; color: #5b6573; vertical-align: bottom; padding-bottom: 3mm; }
+  @top-right { content: "%VERSION%"; font: 7.5pt "Segoe UI", sans-serif; color: #5b6573; vertical-align: bottom; padding-bottom: 3mm; }
+  @bottom-left { content: "%DATE%"; font: 7.5pt "Segoe UI", sans-serif; color: #5b6573; vertical-align: top; padding-top: 3mm; }
+  @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 7.5pt "Segoe UI", sans-serif; color: #5b6573; vertical-align: top; padding-top: 3mm; }
+}
+@page :first {
+  @top-left { content: none; }
+  @top-right { content: none; }
+  @bottom-left { content: none; }
+  @bottom-right { content: none; }
+}
+
+:root {
+  --ink: #1b2128;
+  --muted: #5b6573;
+  --line: #d7dce2;
+  --soft: #f3f5f8;
+  --accent: #1f5fae;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { width: 178mm; }
+body {
+  margin: 0;
+  color: var(--ink);
+  background: #fff;
+  font: 9.5pt/1.5 "Segoe UI", "Segoe UI Variable Text", "Nirmala UI", "Leelawadee UI", "Khmer UI", "Microsoft YaHei UI", "Yu Gothic UI", "Malgun Gothic", "Segoe UI Symbol", sans-serif;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+  hyphens: manual;
+}
+
+/* Cover */
+.cover { height: 250mm; display: flex; flex-direction: column; justify-content: center; break-after: page; }
+.cover-brand { font-size: 12pt; font-weight: 700; color: var(--accent); letter-spacing: 0.08em; text-transform: uppercase; }
+.cover-title { font-size: 28pt; line-height: 1.15; margin: 6mm 0 3mm; border: 0; padding: 0; }
+.cover-subtitle { font-size: 12pt; color: var(--muted); margin: 0 0 14mm; }
+.cover-meta { width: auto; border-collapse: collapse; font-size: 10pt; margin-bottom: 14mm; }
+.cover-meta th { text-align: left; font-weight: 600; color: var(--muted); padding: 1.5mm 8mm 1.5mm 0; background: none; border: 0; }
+.cover-meta td { padding: 1.5mm 0; border: 0; }
+.cover-note { font-size: 8.5pt; color: var(--muted); max-width: 140mm; }
+
+/* Table of contents */
+.toc { break-after: page; }
+.toc-title { font-size: 18pt; margin: 0 0 6mm; border: 0; }
+.toc ol { list-style: none; margin: 0; padding: 0; }
+.toc li a { display: flex; align-items: baseline; gap: 2mm; color: var(--ink); text-decoration: none; }
+.toc li.toc-1 { margin-top: 2.6mm; font-weight: 600; font-size: 10pt; }
+.toc li.toc-2 { font-size: 8.8pt; padding-left: 8mm; }
+.toc li { break-inside: avoid; }
+.toc-num { min-width: 9mm; color: var(--muted); font-variant-numeric: tabular-nums; }
+.toc-text { flex: 0 1 auto; }
+.toc a::after { content: ""; flex: 1 1 auto; border-bottom: 1px dotted #9aa3ad; margin: 0 1mm 1mm; order: 2; }
+.toc-page { order: 3; min-width: 9mm; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Headings */
+h1, h2, h3, h4 { line-height: 1.25; break-after: avoid; page-break-after: avoid; }
+h1.chapter { break-before: page; font-size: 20pt; margin: 0 0 5mm; padding-bottom: 2mm; border-bottom: 2px solid var(--accent); }
+h2 { font-size: 13.5pt; margin: 7mm 0 2.5mm; padding-bottom: 1mm; border-bottom: 1px solid var(--line); }
+h3 { font-size: 11pt; margin: 5mm 0 2mm; }
+h4 { font-size: 10pt; margin: 4mm 0 1.5mm; }
+.hnum { color: var(--accent); margin-right: 2mm; font-variant-numeric: tabular-nums; }
+h2 + *, h3 + * { break-before: avoid; }
+
+p, li { orphans: 3; widows: 3; }
+p { margin: 0 0 2.5mm; }
+ul, ol { margin: 0 0 2.5mm; padding-left: 6mm; }
+li { margin: 0.6mm 0; }
+a { color: var(--accent); text-decoration: none; }
+a.ext { text-decoration: underline; text-decoration-color: #9db8dc; }
+.xref { color: var(--muted); font-size: 8.5pt; }
+strong { font-weight: 650; }
+blockquote { margin: 0 0 3mm; padding: 2mm 4mm; border-left: 3px solid var(--accent); background: var(--soft); }
+hr { border: 0; border-top: 1px solid var(--line); margin: 5mm 0; }
+
+/* Code */
+code { font: 8.4pt "Cascadia Mono", Consolas, "Courier New", monospace; background: var(--soft); border-radius: 2px; padding: 0 0.6mm; overflow-wrap: anywhere; }
+pre.code { background: var(--soft); border: 1px solid var(--line); border-radius: 3px; padding: 2.5mm 3mm; margin: 0 0 3mm; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 8pt; line-height: 1.4; }
+pre.code code { background: none; padding: 0; font-size: 8pt; }
+pre.code { break-inside: auto; }
+
+/* Tables */
+table { width: 100%; border-collapse: collapse; margin: 0 0 3.5mm; font-size: 8.2pt; line-height: 1.38; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+th, td { border: 1px solid var(--line); padding: 1.2mm 1.8mm; text-align: left; vertical-align: top; overflow-wrap: break-word; word-break: normal; }
+th { background: #e9edf2; font-weight: 600; }
+td code, th code { font-size: 7.6pt; }
+td img { max-width: 34mm; max-height: 22mm; border: 1px solid var(--line); }
+
+/* Figures */
+figure { margin: 2mm 0 4mm; break-inside: avoid; text-align: center; }
+figure img { max-width: 100%; max-height: 200mm; border: 1px solid var(--line); }
+figcaption { font-size: 8pt; color: var(--muted); margin-top: 1.5mm; text-align: left; }
+figure.diagram pre.mermaid { margin: 0; background: none; border: 0; font: inherit; white-space: normal; }
+figure.diagram svg { max-width: 100% !important; height: auto; max-height: 215mm; }
+
+/* Legal documents: version, revision date and approval status under each title. */
+table.doc-meta { width: auto; margin: -2mm 0 5mm; font-size: 8.4pt; }
+table.doc-meta th { background: none; color: var(--muted); font-weight: 600; }
+table.doc-meta td { padding-right: 5mm; }

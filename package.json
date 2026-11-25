@@ -1,0 +1,41 @@
+{
+  "name": "martell",
+  "productName": "Fidelis",
+  "version": "0.21.2",
+  "description": "QA checker for Trados Studio 2024 projects: Trados Studio plug-in.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "npm run typecheck && vite build",
+    "preview": "vite preview",
+    "plugin:build": "npm run typecheck && node scripts/build-plugin.mjs",
+    "plugin:install": "npm run typecheck && node scripts/build-plugin.mjs --install",
+    "plugin:test": "node scripts/build-plugin.mjs --test",
+    "test": "node scripts/test.mjs",
+    "perf": "node scripts/perf.mjs",
+    "perf:live": "node scripts/perf/live.mjs",
+    "docs:pdf": "node scripts/docs-pdf.mjs",
+    "guide:build": "node user-guide/tools/build.mjs",
+    "guide:capture": "node user-guide/tools/capture.mjs",
+    "languages:export": "powershell -ExecutionPolicy Bypass -File scripts/trados-languages.ps1",
+    "languages:matrix": "node scripts/language-matrix.mjs",
+    "trados:debug": "node scripts/trados-debug.mjs"
+  },
+  "devDependencies": {
+    "@tanstack/react-virtual": "^3.14.13",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.1",
+    "lucide-react": "^1.51.0",
+    "marked": "^18.1.1",
+    "mermaid": "^12.2.0",
+    "pdfjs-dist": "^6.4.299",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.2",
+    "zustand": "^5.0.15"
+  }
+}

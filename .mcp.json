@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "martell-trados": {
+      "command": "node",
+      "args": ["scripts/martell-mcp.mjs"],
+      "env": { "MARTELL_DEVTOOLS_PORT": "9333" }
+    }
+  }
+}

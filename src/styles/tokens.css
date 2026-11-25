@@ -1,0 +1,89 @@
+/*
+ * Design tokens. This block is the default theme (Fidelis Dark); themes.css overrides the
+ * base colors per theme, and the derived colors (soft tints, highlights) follow them.
+ * Neutral surfaces, a single accent for interaction and reserved status colors for
+ * severities (always paired with an icon and a label).
+ */
+:root,
+[data-theme='martell-dark'] {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --bg-app: #131518;
+  --bg-sidebar: #0f1113;
+  --surface-1: #191c20;
+  --surface-2: #1f2328;
+  --surface-3: #262a30;
+  --surface-4: #2e333a;
+  --overlay: color-mix(in srgb, var(--bg-sidebar) 62%, transparent);
+  --hover: color-mix(in srgb, var(--text-1) 3%, transparent);
+
+  /* Lines */
+  --border-subtle: #22262b;
+  --border: #2b3036;
+  --border-strong: #3a4048;
+
+  /* Text */
+  --text-1: #e8eaed;
+  --text-2: #b8bec7;
+  --text-3: #8d949e;
+  --text-4: #838a94;
+
+  /* Accent (interactive) */
+  --accent: #3987e5;
+  --accent-strong: color-mix(in srgb, var(--accent) 80%, black);
+  /* Hover goes darker, so white text keeps its contrast; themes with dark text on the accent go lighter. */
+  --accent-strong-hover: color-mix(in srgb, var(--accent) 70%, black);
+  --accent-text: #8fbaf3;
+  /* Text and marks on solid accent (primary buttons, checked boxes, toggles) */
+  --on-accent: #fff;
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+  --accent-soft-2: color-mix(in srgb, var(--accent) 24%, transparent);
+
+  /* Severity / status (marks use the solid color, text uses the lighter tint) */
+  --error: #d03b3b;
+  --error-text: #f08a8a;
+  --error-soft: color-mix(in srgb, var(--error) 15%, transparent);
+  --warning: #fab219;
+  --warning-text: #f4c25e;
+  --warning-soft: color-mix(in srgb, var(--warning) 13%, transparent);
+  --info: #5b8def;
+  --info-text: #9dbcf5;
+  --info-soft: color-mix(in srgb, var(--info) 14%, transparent);
+  --success: #0ca30c;
+  --success-text: #63cf6d;
+  --success-soft: color-mix(in srgb, var(--success) 14%, transparent);
+  --neutral-soft: color-mix(in srgb, var(--text-3) 14%, transparent);
+
+  /* Data viz */
+  --chart-1: var(--accent);
+  --chart-track: var(--surface-3);
+
+  /* Highlights inside segments */
+  --hl-issue-bg: color-mix(in srgb, var(--error-text) 20%, transparent);
+  --hl-issue-line: var(--error-text);
+  --hl-suggestion-bg: color-mix(in srgb, var(--success-text) 18%, transparent);
+  --hl-suggestion-line: var(--success-text);
+
+  /* Inline tags and placeholders in segments */
+  --tag-text: #c4b1f5;
+  --ph-text: #7fd6c9;
+
+  /* Shape & depth */
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-lg: 8px;
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.35);
+
+  /* Type */
+  --font-ui: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'Cascadia Mono', 'Cascadia Code', Consolas, 'SF Mono', ui-monospace, monospace;
+
+  /* Layout */
+  --sidebar-w: 236px;
+  --sidebar-w-collapsed: 60px;
+  --topbar-h: 52px;
+  --statusbar-h: 26px;
+  --control-h: 32px;
+  --control-h-sm: 28px;
+}

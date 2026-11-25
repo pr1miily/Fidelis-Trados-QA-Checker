@@ -1,0 +1,162 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Fidelis for Trados Studio 2024 (.sdlplugin).
+    Build from the repository root with:  npm run plugin:build
+    That script builds the UI into ui/ and then runs MSBuild on this project.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <!-- Trados names this file in its "Unsigned Trados Studio Plug-in Found" question (Fidelis.TradosPlugin.plugin.xml).
+         The namespace and the data folders (%LOCALAPPDATA%\Martell.TradosPlugin) keep the old name: settings, keys and history stay where they are. -->
+    <AssemblyName>Fidelis.TradosPlugin</AssemblyName>
+    <RootNamespace>Martell.TradosPlugin</RootNamespace>
+    <Version>0.21.2</Version>
+    <Product>Fidelis</Product>
+    <Company>Fidelis</Company>
+    <Description>QA across all files of a Trados Studio project: segment review and editing, termbase check, Trados batch tasks</Description>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <!-- Trados requires strong-named plugin assemblies. -->
+    <SignAssembly>true</SignAssembly>
+    <AssemblyOriginatorKeyFile>Martell.snk</AssemblyOriginatorKeyFile>
+    <TradosStudioDir Condition="'$(TradosStudioDir)' == ''">$(MSBuildProgramFiles32)\Trados\Trados Studio\Studio18</TradosStudioDir>
+    <!-- The .sdlplugin is created after every build; installing it is a separate step (npm run plugin:install). -->
+    <CreatePluginPackage Condition="'$(CreatePluginPackage)' == ''">true</CreatePluginPackage>
+    <!-- The package file (and the folder Trados unpacks it to). An older Martell.sdlplugin is moved out by plugin:install. -->
+    <PluginPackageName>Fidelis</PluginPackageName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Provided by Trados Studio 2024 at runtime: referenced, never copied into the plugin. -->
+    <Reference Include="Sdl.Core.PluginFramework">
+      <HintPath>$(TradosStudioDir)\Sdl.Core.PluginFramework.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sdl.Desktop.IntegrationApi">
+      <HintPath>$(TradosStudioDir)\Sdl.Desktop.IntegrationApi.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sdl.Desktop.IntegrationApi.Extensions">
+      <HintPath>$(TradosStudioDir)\Sdl.Desktop.IntegrationApi.Extensions.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sdl.TranslationStudioAutomation.IntegrationApi">
+      <HintPath>$(TradosStudioDir)\Sdl.TranslationStudioAutomation.IntegrationApi.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- Project Automation API: the active project, its files and its resource configuration (read-only use). -->
+    <Reference Include="Sdl.ProjectAutomation.Core">
+      <HintPath>$(TradosStudioDir)\Sdl.ProjectAutomation.Core.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sdl.ProjectAutomation.FileBased">
+      <HintPath>$(TradosStudioDir)\Sdl.ProjectAutomation.FileBased.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sdl.Core.Globalization">
+      <HintPath>$(TradosStudioDir)\Sdl.Core.Globalization.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- Bilingual content model of Editor documents (segments, tags, text). -->
+    <Reference Include="Sdl.FileTypeSupport.Framework.Core">
+      <HintPath>$(TradosStudioDir)\Sdl.FileTypeSupport.Framework.Core.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- File type manager: reads and writes .sdlxliff files without the Editor. -->
+    <!-- Terminology providers: termbase search for the QA termbase check (GroupShare termbases through Trados). -->
+    <!-- Translation memories: TM lookups (TradosTranslationMemory); search, edits and TMX export (TranslationMemoryManagement). -->
+    <Reference Include="Sdl.Core.TM.ImportExport">
+      <HintPath>$(TradosStudioDir)\Sdl.Core.TM.ImportExport.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sdl.LanguagePlatform.Core">
+      <HintPath>$(TradosStudioDir)\Sdl.LanguagePlatform.Core.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sdl.LanguagePlatform.TranslationMemory">
+      <HintPath>$(TradosStudioDir)\Sdl.LanguagePlatform.TranslationMemory.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sdl.LanguagePlatform.TranslationMemoryApi">
+      <HintPath>$(TradosStudioDir)\Sdl.LanguagePlatform.TranslationMemoryApi.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sdl.Terminology.TerminologyProvider.Core">
+      <HintPath>$(TradosStudioDir)\Sdl.Terminology.TerminologyProvider.Core.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Sdl.FileTypeSupport.Framework.Core.Utilities">
+      <HintPath>$(TradosStudioDir)\Sdl.FileTypeSupport.Framework.Core.Utilities.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- Settings bundles: a project's file type settings applied to an external workbook's conversion. -->
+    <Reference Include="Sdl.Core.Settings">
+      <HintPath>$(TradosStudioDir)\Sdl.Core.Settings.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- Declares Language.IsoAbbreviation (LanguageBase). -->
+    <Reference Include="Sdl.Core.Globalization.Async">
+      <HintPath>$(TradosStudioDir)\Sdl.Core.Globalization.Async.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- WebView2 ships with Trados Studio 2024; using Trados' own copy avoids version conflicts. -->
+    <Reference Include="Microsoft.Web.WebView2.Core">
+      <HintPath>$(TradosStudioDir)\Microsoft.Web.WebView2.Core.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Microsoft.Web.WebView2.WinForms">
+      <HintPath>$(TradosStudioDir)\Microsoft.Web.WebView2.Winforms.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Security" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.Windows.Forms" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- RWS' plug-in build libraries. Their MSBuild task is not imported (it needs ResGen.exe from the
+         Windows SDK); the MartellPluginPackage target below uses the same libraries instead. -->
+    <PackageReference Include="Sdl.Core.PluginFramework.Build" Version="18.0.1" ExcludeAssets="build" GeneratePathProperty="true" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Compiled into Fidelis.TradosPlugin.plugin.resources (names and icon) by the MartellPluginPackage target. -->
+    <EmbeddedResource Remove="PluginResources.resx" />
+    <None Include="PluginResources.resx" />
+    <None Include="pluginpackage.manifest.xml" />
+    <!-- The Fidelis UI, built by Vite (npm run plugin:build) and shipped inside the plugin package. -->
+    <None Include="ui/**/*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- MultiTerm's object model (COM), installed with Trados' termbase engine: types embedded, nothing of it is shipped. -->
+    <Reference Include="Sdl.MultiTerm.TMO.Interop"><HintPath>$(MSBuildProgramFiles32)\Trados\MultiTerm\MultiTerm17\Sdl.MultiTerm.TMO.Interop.dll</HintPath><EmbedInteropTypes>true</EmbedInteropTypes><Private>false</Private></Reference>
+  </ItemGroup>
+
+  <!--
+    Creates bin/<Configuration>/Fidelis.sdlplugin:
+      1. compiles PluginResources.resx into <assembly>.plugin.resources (in-process, no Windows SDK needed);
+      2. stages the referenced Trados assemblies, which the manifest generator reads to resolve the
+         extension attributes (they are deleted again and never shipped: Trados provides them);
+      3. generates the plug-in manifest and the package with RWS' libraries (tools/Pack-MartellPlugin.ps1).
+  -->
+  <Target Name="MartellPluginPackage" AfterTargets="Build" Condition="'$(CreatePluginPackage)' == 'true'">
+    <PropertyGroup>
+      <_MartellResources>$(TargetDir)$(AssemblyName).plugin.resources</_MartellResources>
+      <_MartellPackage>$(TargetDir)$(PluginPackageName).sdlplugin</_MartellPackage>
+      <_MartellPackScript>$([MSBuild]::NormalizePath($(MSBuildProjectDirectory), '..', 'tools', 'Pack-MartellPlugin.ps1'))</_MartellPackScript>
+      <_MartellBuildTools>$([MSBuild]::NormalizePath($(PkgSdl_Core_PluginFramework_Build), 'build'))</_MartellBuildTools>
+    </PropertyGroup>
+    <ItemGroup>
+      <_TradosBuildReference Include="%(Reference.HintPath)" Condition="'%(Reference.HintPath)' != ''" />
+    </ItemGroup>
+
+    <GenerateResource Sources="PluginResources.resx" OutputResources="$(_MartellResources)" ExecuteAsTool="false" UseSourcePath="true" />
+    <Copy SourceFiles="@(_TradosBuildReference)" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />
+    <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(_MartellPackScript)&quot; -AssemblyPath &quot;$(TargetPath)&quot; -ProjectDir &quot;$(MSBuildProjectDirectory)&quot; -ResourcesPath &quot;$(_MartellResources)&quot; -BuildToolsDir &quot;$(_MartellBuildTools)&quot; -TradosDir &quot;$(TradosStudioDir)&quot; -OutputPackage &quot;$(_MartellPackage)&quot;" />
+    <Delete Files="@(_TradosBuildReference->'$(TargetDir)%(Filename)%(Extension)')" />
+  </Target>
+</Project>

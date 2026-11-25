@@ -1,0 +1,35 @@
+import {
+  Asterisk,
+  BookOpen,
+  Braces,
+  CaseSensitive,
+  CodeXml,
+  Database,
+  Hash,
+  Languages,
+  Quote,
+  Repeat,
+  Ruler,
+  Space,
+  Sparkles,
+  SquarePen,
+  type LucideIcon,
+} from 'lucide-react';
+import type { QaCategoryId } from '../models';
+
+export const CATEGORY_ICONS: Record<QaCategoryId, LucideIcon> = {
+  spacing: Space,
+  numbers: Hash,
+  punctuation: Quote,
+  tags: CodeXml,
+  specialCharacters: Asterisk,
+  placeholders: Braces,
+  capitalization: CaseSensitive,
+  repeatedWords: Repeat,
+  length: Ruler,
+  untranslated: Languages,
+  terminology: BookOpen,
+  consistency: Database,
+  custom: SquarePen,
+  ai: Sparkles,
+};
