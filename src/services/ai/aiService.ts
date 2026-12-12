@@ -1,15 +1,10 @@
 import type { AiAccountStatus, AiAuthMethod, AiConnectionConfig, AiConnectionStatus, AiConnectionTestResult, AiFeatureInfo, AiModelInfo, AiProviderId, AiProviderInfo, AiSettings, AiUsageSnapshot } from '../../models';
 import { defaultAiSettings } from '../../config/defaults';
 import { localStore } from '../local/store';
-import type { AiFixRequest, AiReviewFinding, AiReviewRequest, AiReviewResult, AiService, AiTransport, AiExplainRequest, AiSuggestRequest, AiSuggestResult } from '../types';
+import type { AiFixRequest, AiTermRequest, AiTermResult, AiReviewFinding, AiReviewRequest, AiReviewResult, AiService, AiTransport, AiExplainRequest, AiSuggestRequest, AiSuggestResult } from '../types';
 import { AI_PROVIDERS, AiCancelledError, AiProviderError, complete, listModels, parseJsonAnswer } from './providers';
 
 export const AI_FEATURES: AiFeatureInfo[] = [
-  { id: 'mistranslation', label: 'Mistranslation detection', description: 'Finds meaning errors that rule-based checks cannot detect.', state: 'available' },
-  { id: 'omissionsAdditions', label: 'Omissions & additions', description: 'Spots content missing from, or added to, the translation.', state: 'available' },
-  { id: 'terminology', label: 'Contextual terminology', description: 'Flags wrong or inconsistent terms in context.', state: 'available' },
-  { id: 'suspicious', label: 'Suspicious translations', description: 'Negation flips, wrong entities, misplaced numbers or unnatural phrasing.', state: 'available' },
-  { id: 'contextualComparison', label: 'Neighbouring segments', description: 'Sends the previous and next segment with each one, for context.', state: 'available' },
   { id: 'explanations', label: 'Explanations', description: 'Explains in plain language why a segment may be incorrect.', state: 'available' },
   { id: 'suggestions', label: 'Suggested corrections', description: 'Proposes a corrected translation with each AI finding.', state: 'available' },
 ];
@@ -241,8 +236,8 @@ export class ProviderAiService implements AiService {
   async review(request: AiReviewRequest, onProgress: (done: number, total: number) => void): Promise<AiReviewResult> {
     const s = connectionFor(this.settings, request.method);
     const notes: string[] = [];
-    const checks = request.checks.filter((c) => s.features[FEATURE_OF[c.id] ?? 'mistranslation'] !== false);
-    if (checks.length === 0) return { findings: [], reviewed: 0, skipped: request.segments.length, notes: ['All AI functions are switched off in AI Settings.'] };
+    // The QA profile alone decides which AI checks run (the QA run skips the AI step when it has none).
+    const checks = request.checks;
     let segments = s.segmentsToSend === 'flaggedOnly' ? request.segments.filter((x) => request.flagged.has(x.key)) : request.segments;
     const limit = Math.max(1, s.limits.maxSegmentsPerRun);
     const overLimit = Math.max(0, segments.length - limit);
@@ -263,7 +258,8 @@ export class ProviderAiService implements AiService {
         id: String(i + j + 1),
         source: x.source,
         translation: x.target,
-        ...(s.includeContext || s.features.contextualComparison ? { previous: x.previous, next: x.next } : {}),
+        // Contextual comparison (an AI check of the profile) needs the neighbours whatever "Include neighbouring segments" says.
+        ...(s.includeContext || checks.some((c) => c.id === 'ai.contextual') ? { previous: x.previous, next: x.next } : {}),
       }));
       let answer: { issues?: { id?: unknown; check?: unknown; problem?: unknown; explanation?: unknown; correction?: unknown; confidence?: unknown }[] };
       try {
@@ -317,6 +313,18 @@ export class ProviderAiService implements AiService {
     return { translation: answer.translation, explanation: typeof answer.explanation === 'string' ? answer.explanation : '' };
   }
 
+  /** Bulk Termbase Correction: one segment, the termbase entry as the authority; checked by the caller before review. */
+  async correctTerm(request: AiTermRequest): Promise<AiTermResult> {
+    const s = connectionFor(this.settings, request.method);
+    const { system, user } = termPrompt(request);
+    try {
+      return readTermCorrection(parseJsonAnswer(await this.ask(s, system, user, 1, request.signal)), request.translation);
+    } catch (error) {
+      if (error instanceof AiCancelledError) throw error;
+      throw new Error(describeAiError(error, s));
+    }
+  }
+
   /** Translation context: an explanation and, when the segment should change, a suggestion. The caller shows them; nothing is written. */
   async explainSegment(request: AiExplainRequest): Promise<{ explanation: string; suggestion?: string }> {
     const { system, user } = explainPrompt(request);
@@ -362,6 +370,39 @@ export class ProviderAiService implements AiService {
     }
     return readSuggestions(answer, request.translation, connectionLabel(s));
   }
+}
+
+/**
+ * Bulk Termbase Correction: the termbase entry decides the term; the model only fits an approved term into the
+ * sentence (its grammatical form, agreement, articles, prepositions, contractions) and changes nothing else.
+ */
+export function termPrompt(request: AiTermRequest): { system: string; user: string } {
+  const t = request.term;
+  const system = [
+    `You correct the terminology of one segment translated from ${request.sourceLanguage} to ${request.targetLanguage}. A termbase entry is the authority for one term; it is listed under "term".`,
+    `Make the translation use an approved target term (${t.preferred ? 'the preferred one' : 'the one that fits this context'}) for the source term "${t.source}". Use the grammatical form the sentence needs (number, gender, case, definiteness, articles, prepositions, contractions or any other agreement of the target language), and adjust only the words that must change for it to fit grammatically.`,
+    'Keep the meaning and everything else exactly as it is: same words, word order, punctuation, spelling and style. Do not rephrase, improve or correct anything else, even if you would translate it differently.',
+    'Never use a forbidden term, and never use another translation of the source term than an approved one.',
+    'Tags are written as themselves, such as <b>, </b>, {0} or &#x1f384;, or as numbered markers such as ⟨1⟩, ⟨/1⟩ and ⟨2/⟩ (listed under "tags"): keep every tag and placeholder exactly as it is, the same number of times and in the same order. Never change locked or protected content.',
+    'If the translation already uses an approved term (in any grammatical form) and no forbidden term, answer "alreadyCorrect" with the translation unchanged.',
+    'If you are not sure of the grammar, or the source term has another meaning in this segment than in the entry, answer "review" with your best correction (or the translation unchanged) and say why.',
+    'Answer with JSON only: {"status": "corrected" | "alreadyCorrect" | "review", "translation": "<the full translation with the tags>", "reason": "<what you changed and why, in English, one sentence>"}.',
+  ].join('\n');
+  const user = JSON.stringify({
+    term: { source: t.source, approved: t.approved, ...(t.preferred ? { preferred: t.preferred } : {}), forbidden: t.forbidden, ...(t.definition ? { definition: t.definition } : {}) },
+    segment: { source: request.source, translation: request.translation, tags: request.legend },
+  });
+  return { system, user };
+}
+
+/** The answer of termPrompt, validated: a known status (anything else is "review") and a translation. */
+export function readTermCorrection(answer: { status?: unknown; translation?: unknown; reason?: unknown }, translation: string): AiTermResult {
+  const text = typeof answer.translation === 'string' ? answer.translation.trim() : '';
+  if (!text) throw new AiProviderError('The model did not return a translation.', 200);
+  const status = answer.status === 'corrected' || answer.status === 'alreadyCorrect' ? answer.status : 'review';
+  const reason = typeof answer.reason === 'string' ? answer.reason.trim().slice(0, 600) : '';
+  // "Already correct" with a changed text is not trusted: the change is shown for review.
+  return status === 'alreadyCorrect' && text !== translation.trim() ? { status: 'review', translation: text.slice(0, 10_000), reason } : { status, translation: status === 'alreadyCorrect' ? translation : text.slice(0, 10_000), reason };
 }
 
 /** Assisted resolution: the model's judgement of one finding and up to three alternatives. Never applied. */
@@ -428,14 +469,6 @@ export function explainPrompt(request: AiExplainRequest): { system: string; user
   return { system, user };
 }
 
-/** AI check of the QA profile and the AI Settings function that switches it. */
-const FEATURE_OF: Record<string, keyof AiSettings['features']> = {
-  'ai.mistranslation': 'mistranslation',
-  'ai.omissionsAdditions': 'omissionsAdditions',
-  'ai.terminology': 'terminology',
-  'ai.suspicious': 'suspicious',
-  'ai.contextual': 'contextualComparison',
-};
 
 function reviewPrompt(request: AiReviewRequest, checks: AiReviewRequest['checks'], s: AiSettings): string {
   return [

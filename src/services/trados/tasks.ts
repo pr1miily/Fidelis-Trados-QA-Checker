@@ -52,7 +52,7 @@ export function tradosTerminology(host: TradosHostApi): TerminologyLookup {
         texts,
         async (batch) => {
           const result = await host.searchTerms({ projectId: tradosId(project.id), sourceLanguage, targetLanguage, texts: batch });
-          batch.forEach((text, j) => hits.set(text, (result.hits[j] ?? []).map(({ sourceTerm, targetTerms, termbase, forbiddenTerms, definition, details }) => ({ sourceTerm, targetTerms, termbase, forbiddenTerms, definition, details }))));
+          batch.forEach((text, j) => hits.set(text, (result.hits[j] ?? []).map(({ sourceTerm, targetTerms, termbase, forbiddenTerms, definition, details, entryId }) => ({ sourceTerm, targetTerms, termbase, forbiddenTerms, definition, details, ...(entryId !== undefined ? { entryId } : {}) }))));
         },
         onProgress,
       );

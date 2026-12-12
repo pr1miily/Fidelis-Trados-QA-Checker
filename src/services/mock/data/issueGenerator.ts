@@ -47,6 +47,8 @@ interface Mutation {
   suggestion?: string | null;
   segmentStatus?: SegmentConfirmationLevel;
   related?: RelatedSegment[];
+  /** Termbase findings: the demo termbase entry (as the demo term lookups return it). */
+  reference?: QaIssue['reference'];
   confidence?: number;
   severity?: Severity;
 }
@@ -722,6 +724,8 @@ const MUTATORS: Record<string, Mutator> = {
       message: `Termbase term not used (${quote(term.en)})`,
       detail: `${termbase} requires ${quote(term.approved)} for ${quote(term.en)}; the translation uses ${quote(term.variant)}.`,
       expected: `Use the approved term ${quote(term.approved)}.`,
+      // The entry as the demo term lookups (mock/index.ts) know it: Bulk Termbase Correction can follow it.
+      reference: { kind: 'termbase', resource: 'Demo termbase (fictional)', source: term.en, terms: [term.approved], forbidden: term.variant && term.variant !== term.approved ? [term.variant] : undefined, entryId: pool.termbase.indexOf(term) + 1 },
     };
   },
 
@@ -1044,6 +1048,7 @@ export function generateIssues(input: GenerationInput): QaIssue[] {
         next: segmentNumber < file.segmentCount ? { segmentNumber: segmentNumber + 1, source: next.s, target: next.t } : undefined,
       },
       relatedSegments: mutation.related,
+      ...(mutation.reference ? { reference: mutation.reference } : {}),
     });
   };
 

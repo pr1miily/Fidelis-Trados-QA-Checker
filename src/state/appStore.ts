@@ -53,7 +53,7 @@ import { addCorrections, removeCorrection, summarizeCorrections } from '../qa/co
 import { pathKey } from '../data/text';
 import { NO_CREATED_FILTER, type CreatedFilter } from '../lib/createdFilter';
 import { parseEditable, toEditable } from '../qa/segmentEditing';
-import { planConsistencyEdit, type ConsistencyMatch } from '../qa/consistencyEdit';
+import { notEditableReason, type MatchBasis, type TermEntrySpec } from '../qa/bulkCorrection';
 import { defaultAiSettings, defaultAppSettings } from '../config/defaults';
 
 /** A segment corrected with AI (Fix with AI), with what Undo needs. */
@@ -75,7 +75,34 @@ export interface AiFixChange {
 
 /** Segment rows shown in the Translation view. */
 
-export type ViewId = 'dashboard' | 'projects' | 'translation' | 'termbases' | 'tms' | 'config' | 'run' | 'results' | 'history' | 'analytics' | 'reports' | 'ai' | 'settings';
+/** One reviewed correction to write: the segment as it was read, and the new texts between its tags. */
+export interface CorrectionEdit {
+  file: ProjectFile;
+  segment: DocumentSegment;
+  texts: string[];
+}
+
+export interface CorrectionOutcome {
+  /** segmentEditKey of the segment. */
+  key: string;
+  outcome: 'applied' | 'skipped' | 'failed';
+  reason?: string;
+  /** Written into a document open in the Trados Editor: unsaved until saved in Trados. */
+  inEditor?: boolean;
+}
+
+/** Apply to matching segments, from any segment: the edited one (before and after), or its current translation. */
+export interface MatchingRequest {
+  file: ProjectFile;
+  paragraphUnitId: string;
+  segmentId: string;
+  segmentNumber: number;
+  /** After an edit: the segment before and after it. Without: its current translation is applied. */
+  edit?: { before: DocumentSegment; after: DocumentSegment };
+  basis: MatchBasis;
+}
+
+export type ViewId ='dashboard' | 'projects' | 'translation' | 'termbases' | 'tms' | 'config' | 'run' | 'results' | 'history' | 'analytics' | 'reports' | 'ai' | 'settings';
 
 /** The two screens that list findings (one component, QaResultsScreen): each has its own filters and sort. */
 export type IssueScreen = 'results' | 'translation';
@@ -268,8 +295,22 @@ interface AppActions {
   stopAiFix(): void;
   /** Segments whose translation was just written through Fidelis: counted as corrections on the current run. */
   recordCorrections(file: ProjectFile, segments: { paragraphUnitId: string; id: string }[], by: 'edit' | 'ai'): void;
-  /** After an edit on a consistency finding: the same translation for the matching segments of the project (asks first). */
-  applyEditToMatching(file: ProjectFile, before: DocumentSegment, after: DocumentSegment, match: ConsistencyMatch): Promise<void>;
+  /**
+   * Writes reviewed corrections (Apply to matching segments, Bulk Termbase Correction), one file at a time: each
+   * segment read again first (a segment changed since is skipped), one verified write per closed file (each segment
+   * on its own when that write fails), the open Editor document segment by segment; then recorded and re-checked.
+   */
+  applyCorrections(edits: CorrectionEdit[], by: 'edit' | 'ai'): Promise<CorrectionOutcome[]>;
+  /** AI for a correction the user started: the sign-in or key, the content approval and a model; null when not used. */
+  prepareAi(purpose: string): Promise<AiAuthMethod | null>;
+  /** Apply to matching segments: the review of one segment's translation for the other segments (null: closed). */
+  matchingCorrection: MatchingRequest | null;
+  openMatchingCorrection(request: MatchingRequest): void;
+  closeMatchingCorrection(): void;
+  /** Bulk Termbase Correction of one termbase entry (null: closed). */
+  termCorrection: TermEntrySpec | null;
+  openTermCorrection(spec: TermEntrySpec): void;
+  closeTermCorrection(): void;
   setSegmentDraft(key: string, draft: { text: string; signature: string; confirmation: SegmentConfirmationLevel } | null): void;
   setProjectCreatedFilter(filter: CreatedFilter): void;
   /** A termbase entry was changed or deleted through Termbase Management. */
@@ -390,7 +431,7 @@ async function approveContent(get: () => AppStore, purpose: string, method: AiAu
   const via = connectionLabel(connectionFor(aiSettings, method));
   const ok = await get().confirm({
     title: 'Send translations to this AI provider?',
-    message: `${purpose === 'Fix with AI' ? 'Fix with AI' : 'The AI checks'} send the source and translation of segments (and their findings) to ${via}. Allow this only if your organization’s and the content owner’s policies permit sending this content to that provider. You can withdraw it in AI Settings.`,
+    message: `${purpose === 'Fix with AI' || purpose === 'Termbase correction' ? purpose : 'The AI checks'} send the source and translation of segments (and their findings or termbase entry) to ${via}. Allow this only if your organization’s and the content owner’s policies permit sending this content to that provider. You can withdraw it in AI Settings.`,
     confirmLabel: 'Allow and continue',
   });
   if (!ok) {
@@ -1293,62 +1334,109 @@ export const useAppStore = create<AppStore>()((set, get) => {
       set({ lastAiFixes: [] });
     },
 
-    async applyEditToMatching(file, before, after, match) {
-      const { project, lastSegmentStatus } = get();
-      if (!project || !services.documents.canEdit) return;
-      const plans: { file: ProjectFile; edits: ReturnType<typeof planConsistencyEdit>['edits'] }[] = [];
-      const skipped: string[] = [];
-      try {
-        for (const other of project.files.filter((f) => f.targetLanguage === file.targetLanguage)) {
-          const { segments } = await services.documents.getSegments(project, other);
-          const plan = planConsistencyEdit(segments, before, after, match, other.id === file.id);
-          if (plan.edits.length > 0) plans.push({ file: other, edits: plan.edits });
-          for (const s of plan.skipped) skipped.push(`${other.name} · segment ${s.segment.id}: ${s.reason}`);
+    async applyCorrections(edits, by) {
+      const { project, lastSegmentStatus, hostStatus, activeRun } = get();
+      const keyOf = (file: ProjectFile, s: { paragraphUnitId: string; id: string }) => segmentEditKey(file.id, s.paragraphUnitId, s.id);
+      const outcomes: CorrectionOutcome[] = [];
+      const refuse = (reason: string) => edits.map((e) => ({ key: keyOf(e.file, e.segment), outcome: 'failed' as const, reason }));
+      if (!project || !services.documents.canEdit) return refuse('Corrections are written by the Fidelis plug-in in Trados Studio.');
+      if (services.hostStatus && hostStatus?.state !== 'ready') return refuse('Trados Studio is not answering.');
+      if (activeRun?.progress.phase === 'running') return refuse('A QA run is reading the files: apply the corrections when it has finished.');
+      const byFile = new Map<string, CorrectionEdit[]>();
+      for (const e of edits) byFile.set(e.file.id, [...(byFile.get(e.file.id) ?? []), e]);
+      const confirmationOf = (s: DocumentSegment) => lastSegmentStatus ?? (s.confirmation === 'notTranslated' || s.confirmation === 'draft' ? 'translated' : s.confirmation);
+      let stopped = false;
+      for (const list of byFile.values()) {
+        const file = list[0].file;
+        if (stopped) {
+          outcomes.push(...list.map((e) => ({ key: keyOf(file, e.segment), outcome: 'failed' as const, reason: 'Trados Studio is not answering.' })));
+          continue;
         }
-      } catch (error) {
-        if (!reportHostError(error)) get().toast({ tone: 'error', title: 'Could not read the other segments', description: errorMessage(error), error, component: 'editor' });
-        return;
-      }
-      const total = plans.reduce((n, p) => n + p.edits.length, 0);
-      const skippedNote = skipped.length > 0 ? `${skipped.length} not changed: ${skipped.slice(0, 5).join('; ')}${skipped.length > 5 ? '; …' : ''}` : undefined;
-      if (total === 0) {
-        get().toast({ tone: 'info', title: 'No other segment to update', description: skippedNote ?? (match === 'source' ? 'No other segment has this source text with a different translation.' : 'No other segment with this source text has the previous translation.') });
-        return;
-      }
-      const confirmed = await get().confirm({
-        title: `Apply this translation to ${total} more segment${total === 1 ? '' : 's'}?`,
-        message: `${match === 'source' ? 'Segments with the same source text' : 'Segments with the same source text that had the previous translation'} in ${plans.length} file${plans.length === 1 ? '' : 's'} (${plans.map((p) => p.file.name).join(', ')}) get the new translation. Files not open in the Trados Editor are saved at once, with a backup.${skippedNote ? ` ${skippedNote}.` : ''}`,
-        confirmLabel: 'Apply',
-      });
-      if (!confirmed) return;
-      let applied = 0;
-      const failures: string[] = [];
-      for (const plan of plans) {
+        // Read again: a segment changed since it was reviewed is not overwritten (unsaved Editor edits included).
+        let current: DocumentSegment[];
         try {
-          const result = await services.documents.updateSegments(
-            project,
-            plan.file,
-            plan.edits.map((e) => ({ segment: e.segment, texts: e.texts, confirmation: lastSegmentStatus ?? (e.segment.confirmation === 'notTranslated' || e.segment.confirmation === 'draft' ? 'translated' : e.segment.confirmation) })),
-          );
-          applied += result.segments.length;
-          get().recordCorrections(plan.file, result.segments, 'edit');
-          get().noteDocumentChange({ projectId: project.id.replace(/^prj_/, ''), fileIds: [plan.file.id.replace(/^f_/, '')], isDirty: result.isDirty });
-          await get().segmentsSaved(plan.file, result.segments, result.isDirty, { quiet: true, review: true });
+          current = (await services.documents.getSegments(project, file)).segments;
         } catch (error) {
-          if (reportHostError(error)) {
-            failures.push(`${plan.file.name}: Trados Studio is not answering.`);
-            break;
+          stopped = get().reportHostError(error);
+          outcomes.push(...list.map((e) => ({ key: keyOf(file, e.segment), outcome: 'failed' as const, reason: stopped ? 'Trados Studio is not answering.' : `The file could not be read: ${errorMessage(error)}` })));
+          continue;
+        }
+        const ready: { segment: DocumentSegment; texts: string[]; confirmation: SegmentConfirmationLevel }[] = [];
+        for (const e of list) {
+          const now = current.find((s) => s.paragraphUnitId === e.segment.paragraphUnitId && s.id === e.segment.id);
+          const why = now && notEditableReason(now);
+          if (!now) outcomes.push({ key: keyOf(file, e.segment), outcome: 'failed', reason: 'Not found in the file any more' });
+          else if (now.trados?.signature !== e.segment.trados?.signature) outcomes.push({ key: keyOf(file, e.segment), outcome: 'skipped', reason: 'Changed since it was reviewed: not overwritten. Scan again.' });
+          else if (why) outcomes.push({ key: keyOf(file, e.segment), outcome: 'skipped', reason: why });
+          else ready.push({ segment: now, texts: e.texts, confirmation: confirmationOf(now) });
+        }
+        if (ready.length === 0) continue;
+        const written = async (result: { segments: DocumentSegment[]; isDirty: boolean }) => {
+          outcomes.push(...result.segments.map((s) => ({ key: keyOf(file, s), outcome: 'applied' as const, inEditor: result.isDirty })));
+          get().recordCorrections(file, result.segments, by);
+          get().noteDocumentChange({ projectId: project.id.replace(/^prj_/, ''), fileIds: [file.id.replace(/^f_/, '')], isDirty: result.isDirty });
+          await get().segmentsSaved(file, result.segments, result.isDirty, { quiet: true, review: true });
+        };
+        const one = async (e: (typeof ready)[number]) => {
+          try {
+            const result = await services.documents.updateSegment(project, file, e.segment, e.texts, e.confirmation);
+            await written({ segments: [result.segment], isDirty: result.isDirty });
+          } catch (error) {
+            stopped = get().reportHostError(error);
+            outcomes.push({ key: keyOf(file, e.segment), outcome: 'failed', reason: stopped ? 'Trados Studio is not answering.' : errorMessage(error) });
           }
-          logError('editor', 'A consistency edit could not be applied to a file', { error, context: { file: plan.file.name, segments: plan.edits.length } });
-          failures.push(`${plan.file.name}: ${errorMessage(error)}`);
+        };
+        // An open Editor document takes the segments one by one (each its own undoable step); a closed file one
+        // verified write, or each segment on its own when that write is refused, so one bad segment stops no other.
+        if (ready.some((e) => e.segment.trados?.inEditor) || ready.length === 1) {
+          for (const e of ready) if (!stopped) await one(e);
+          else outcomes.push({ key: keyOf(file, e.segment), outcome: 'failed', reason: 'Trados Studio is not answering.' });
+          continue;
+        }
+        try {
+          await written(await services.documents.updateSegments(project, file, ready));
+        } catch (error) {
+          if (get().reportHostError(error)) {
+            stopped = true;
+            outcomes.push(...ready.map((e) => ({ key: keyOf(file, e.segment), outcome: 'failed' as const, reason: 'Trados Studio is not answering.' })));
+            continue;
+          }
+          logWarning('editor', 'A bulk correction write was refused; writing the segments one by one', { error, context: { file: file.name, segments: ready.length } });
+          for (const e of ready) if (!stopped) await one(e);
+          else outcomes.push({ key: keyOf(file, e.segment), outcome: 'failed', reason: 'Trados Studio is not answering.' });
         }
       }
-      logInfo('editor', 'Consistency edit applied to matching segments', { context: { match, applied, files: plans.length, skipped: skipped.length, failed: failures.length } });
-      get().toast({
-        tone: failures.length > 0 ? 'warning' : 'success',
-        title: `Applied to ${applied} segment${applied === 1 ? '' : 's'}`,
-        description: [...failures, skippedNote].filter(Boolean).join('\n') || undefined,
-      });
+      const count = (o: CorrectionOutcome['outcome']) => outcomes.filter((x) => x.outcome === o).length;
+      logInfo('editor', 'Corrections applied', { context: { by, files: byFile.size, applied: count('applied'), skipped: count('skipped'), failed: count('failed') } });
+      return outcomes;
+    },
+
+    async prepareAi(purpose) {
+      const { aiSettings } = get();
+      if (!aiSettings.enabled || !services.ai.correctTerm) return null;
+      const method = await chooseAiMethod(get, purpose);
+      if (!method) return null;
+      const connection = connectionFor(aiSettings, method);
+      if (!connection.model) {
+        get().toast({ tone: 'warning', title: 'Choose a model', description: `No model is chosen for ${connectionLabel(connection)} in AI Settings: corrections are prepared without AI.` });
+        return null;
+      }
+      return method;
+    },
+
+    matchingCorrection: null,
+    openMatchingCorrection(request) {
+      set({ matchingCorrection: request });
+    },
+    closeMatchingCorrection() {
+      set({ matchingCorrection: null });
+    },
+    termCorrection: null,
+    openTermCorrection(spec) {
+      set({ termCorrection: spec });
+    },
+    closeTermCorrection() {
+      set({ termCorrection: null });
     },
 
     recordCorrections(file, segments, by) {

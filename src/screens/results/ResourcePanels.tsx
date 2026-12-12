@@ -74,7 +74,7 @@ const TARGET_MATCH: Record<TmTargetMatch, { label: string; tone: 'success' | 'wa
   different: { label: 'Target differs', tone: 'warning', title: 'The segment is translated differently from this TM match. The source score is not affected.' },
 };
 
-const NOT_EDITABLE ='Edit translation is available for segments with findings. Open this segment in the Trados Editor to change it.';
+const NOT_EDITABLE = 'Select a segment to edit its translation here, or open it in the Trados Editor.';
 
 const MIN_HEIGHT = 80;
 const MAX_HEIGHT = 640;
@@ -164,7 +164,7 @@ const rangesOf = (text: string, term: string): TextRange[] => {
   return ranges;
 };
 
-/** onOpenEditor opens Edit translation for the segment; without it the segment cannot be edited here (no finding). */
+/** onOpenEditor opens Edit translation for the segment; without it the segment cannot be edited here (none selected). */
 /**
  * The TM matches and termbase entries of a segment, searched in the project's own TMs and termbases through Trados
  * (read-only), with the text the QA run searched. Shared by the Translation panels and the Translation context: one

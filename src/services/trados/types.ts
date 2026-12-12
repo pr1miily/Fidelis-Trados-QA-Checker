@@ -173,6 +173,8 @@ export interface TradosTermHit {
   sourceTerm: string;
   targetTerms: string[];
   termbase: string;
+  /** The entry's number in the termbase (plug-in 0.22.0 and later). */
+  entryId?: number;
   score: number;
   forbiddenTerms?: string[];
   definition?: string | null;

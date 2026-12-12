@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PluginPackage xmlns="http://www.sdl.com/Plugins/PluginPackage/1.0">
   <PlugInName>Fidelis</PlugInName>
-  <Version>0.21.2.0</Version>
+  <Version>0.22.0.0</Version>
   <Description>Fidelis: QA of every file of a Trados Studio project (rules, terminology, TM and optional AI checks), segment review and editing, termbase and translation memory management, QA history, analytics and delivery readiness.</Description>
   <Author>Fidelis</Author>
   <RequiredProduct name="TradosStudio" minversion="18.0" maxversion="18.9" />

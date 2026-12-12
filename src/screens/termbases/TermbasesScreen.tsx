@@ -1,10 +1,11 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { BookMarked, ChevronLeft, ChevronRight, ExternalLink, Info, Pencil, Plus, RefreshCw, Search, Trash, TriangleAlert, X } from 'lucide-react';
+import { BookCheck, BookMarked, ChevronLeft, ChevronRight, ExternalLink, Info, Pencil, Plus, RefreshCw, Search, Trash, TriangleAlert, X } from 'lucide-react';
 import { cx } from '../../lib/cx';
 import { formatNumber } from '../../lib/format';
 import type { TradosProject } from '../../models';
 import { services } from '../../services';
 import type { TradosEntryField, TradosTermbase, TradosTermbaseEntry, TradosTermbaseField } from '../../services/trados/types';
+import type { TermEntrySpec } from '../../qa/bulkCorrection';
 import { draftOf, editableFields, entryChanges, fieldValues, lastChange, statusField, statusesOf, type DraftLanguage } from '../../qa/termbaseEntries';
 import { useAppStore } from '../../state/appStore';
 import { Badge } from '../../components/Badges';
@@ -81,6 +82,7 @@ export function TermbasesScreen() {
 function TermbaseWorkspace({ project }: { project: TradosProject }) {
   const termbaseService = services.termbases!;
   const toast = useAppStore((s) => s.toast);
+  const openTermCorrection = useAppStore((s) => s.openTermCorrection);
   const confirm = useAppStore((s) => s.confirm);
   const termbaseChanged = useAppStore((s) => s.termbaseChanged);
   const [termbases, setTermbases] = useState<TradosTermbase[] | null>(null);
@@ -703,6 +705,16 @@ function TermbaseWorkspace({ project }: { project: TradosProject }) {
             actions={
               selected && (
                 <>
+                  {(() => {
+                    const spec = termbase ? correctionSpec(termbase.name, selected, project) : null;
+                    return (
+                      <span title={spec ? 'Bulk Termbase Correction: finds every segment of the project with this term and proposes corrections for review' : 'The entry needs a term in the project’s source language and one of its target languages'}>
+                        <Button size="sm" icon={BookCheck} onClick={() => spec && openTermCorrection(spec)} disabled={!spec || !services.documents.canEdit}>
+                          Correct in project
+                        </Button>
+                      </span>
+                    );
+                  })()}
                   <span title={why ?? (editable ? undefined : 'Opens the entry in Trados’ termbase editor')}>
                     <Button size="sm" icon={Pencil} onClick={() => void startEdit(selected)} disabled={(!editable && !inTrados) || opening} loading={opening}>
                       Edit
@@ -742,6 +754,18 @@ function TermbaseWorkspace({ project }: { project: TradosProject }) {
       )}
     </div>
   );
+}
+
+/**
+ * Bulk Termbase Correction of an entry: its terms in the project's source language, and the project's target languages
+ * the entry has. The approved and forbidden terms are read by the scan, as Trados reads them for the termbase check.
+ */
+function correctionSpec(termbase: string, entry: TradosTermbaseEntry, project: TradosProject): TermEntrySpec | null {
+  const same = (locale: string | null, language: string) => Boolean(locale) && (language.toLowerCase() === locale!.toLowerCase() || language.toLowerCase().startsWith(locale!.toLowerCase() + '-'));
+  const source = entry.languages.find((l) => same(l.locale, project.sourceLanguage));
+  const sourceTerms = source?.terms.map((t) => t.value).filter(Boolean) ?? [];
+  const targetLanguages = project.targetLanguages.filter((t) => entry.languages.some((l) => l !== source && same(l.locale, t)));
+  return sourceTerms.length > 0 && targetLanguages.length > 0 ? { termbase, entryId: entry.id, sourceTerms, targetLanguages, approved: [], forbidden: [] } : null;
 }
 
 function TermList({ terms }: { terms: string[] }) {

@@ -11,7 +11,7 @@
          The namespace and the data folders (%LOCALAPPDATA%\Martell.TradosPlugin) keep the old name: settings, keys and history stay where they are. -->
     <AssemblyName>Fidelis.TradosPlugin</AssemblyName>
     <RootNamespace>Martell.TradosPlugin</RootNamespace>
-    <Version>0.21.2</Version>
+    <Version>0.22.0</Version>
     <Product>Fidelis</Product>
     <Company>Fidelis</Company>
     <Description>QA across all files of a Trados Studio project: segment review and editing, termbase check, Trados batch tasks</Description>

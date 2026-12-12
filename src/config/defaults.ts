@@ -44,11 +44,6 @@ export function defaultAiSettings(): AiSettings {
     includeContext: true,
     batchSize: 25,
     features: {
-      contextualComparison: false,
-      mistranslation: true,
-      omissionsAdditions: true,
-      terminology: true,
-      suspicious: true,
       explanations: true,
       suggestions: true,
     },

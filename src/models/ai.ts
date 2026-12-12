@@ -86,14 +86,8 @@ export interface AiConnectionStatus {
   account: AiAccountStatus;
 }
 
-export type AiFeatureId =
-  | 'contextualComparison'
-  | 'mistranslation'
-  | 'omissionsAdditions'
-  | 'terminology'
-  | 'suspicious'
-  | 'explanations'
-  | 'suggestions';
+/** What an AI finding carries besides the problem. Which AI checks run is the QA profile's choice, not AI Settings'. */
+export type AiFeatureId = 'explanations' | 'suggestions';
 
 /** Maturity of an AI function: available, or shown in advance (demo data). */
 export type AiFeatureState = 'available' | 'preview' | 'planned';

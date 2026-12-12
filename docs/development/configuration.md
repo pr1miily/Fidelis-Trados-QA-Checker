@@ -47,8 +47,7 @@ Storage key `aiSettings`. Screen: *AI Settings*. Credentials are **not** here (s
 | `segmentsToSend` | `flaggedOnly` | *Segments to review* |
 | `includeContext` | `true` | *Include neighbouring segments as context* |
 | `batchSize` | `25` | *Segments per request* |
-| `features.mistranslation`, `omissionsAdditions`, `terminology`, `suspicious`, `explanations`, `suggestions` | `true` | *AI functions* |
-| `features.contextualComparison` | `false` | *AI functions* |
+| `features.explanations`, `features.suggestions` | `true` | *AI findings* |
 | `limits.requestTimeoutSeconds` | `300` (10–1800) | *Time limit per request* |
 | `limits.maxSegmentsPerRun` | `2000` | *Max segments per QA run* |
 | `limits.maxRequestsPerMinute` | `60` | *Max requests per minute* |

@@ -290,8 +290,10 @@ function createMockLookups(documents: AppServices['documents']): NonNullable<App
           texts.map((text) => [
             text,
             terms
-              .filter((t) => text.toLowerCase().includes(t.en.toLowerCase()))
-              .map((t) => ({
+              .map((t, entryId) => ({ t, entryId: entryId + 1 }))
+              .filter(({ t }) => text.toLowerCase().includes(t.en.toLowerCase()))
+              .map(({ t, entryId }) => ({
+                entryId,
                 sourceTerm: t.en,
                 targetTerms: [t.approved],
                 forbiddenTerms: t.variant && t.variant !== t.approved ? [t.variant] : [],

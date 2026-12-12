@@ -68,6 +68,8 @@ export interface ResourceReference {
   terms?: string[];
   forbidden?: string[];
   definition?: string;
+  /** Termbase: the entry's number (Bulk Termbase Correction follows this entry). */
+  entryId?: number;
 }
 
 /** One QA finding. Read-only with respect to the project: nothing here is written back. */

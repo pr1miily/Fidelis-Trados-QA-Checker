@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
+  BookCheck,
+  CopyCheck,
   PencilLine,
   SquarePen,
   ArrowDown,
@@ -36,7 +38,7 @@ import { AiSuggestions, FindingExplanation, useEditorDraft } from './FindingInsi
 import { segmentEditKey } from '../../qa/recheck';
 import { useAppStore } from '../../state/appStore';
 import { Button, IconButton } from '../../components/Button';
-import { AiBadge, SeverityBadge } from '../../components/Badges';
+import { AiBadge, Badge, SeverityBadge } from '../../components/Badges';
 import { MenuList, Popover } from '../../components/Popover';
 import { ignoreRulesReveal } from '../config/ConfigSidePanels';
 import { SegmentText } from '../../components/SegmentText';
@@ -98,10 +100,18 @@ export function IssueInspector({
     | { state: 'error'; message: string }
     | null
   >(null);
-  const applyEditToMatching = useAppStore((s) => s.applyEditToMatching);
-  const [applying, setApplying] = useState(false);
-  // Consistency findings: the edit can go to the other segments of the group.
+  const openMatchingCorrection = useAppStore((s) => s.openMatchingCorrection);
+  const openTermCorrection = useAppStore((s) => s.openTermCorrection);
+  // A segment without findings (Same Source, All segments) opens here too: its text, Edit translation and the matching segments.
+  const isFinding = Boolean(issue.checkId);
+  // Consistency findings: which side the related segments are compared on.
   const match = issue.checkId === 'terminology.inconsistentTarget' ? 'source' : issue.checkId === 'terminology.inconsistentSource' ? 'target' : null;
+  // Apply to matching segments, from any segment: the same source text; for "Same translation for different sources", the
+  // segments that still have the previous translation.
+  const toMatching = (edit?: { before: DocumentSegment; after: DocumentSegment }) =>
+    file && openMatchingCorrection({ file, paragraphUnitId: issue.paragraphUnitId, segmentId: issue.segmentId, segmentNumber: issue.segmentNumber, edit, basis: match === 'target' ? 'previous' : 'source' });
+  // Bulk Termbase Correction of the termbase entry of this finding.
+  const termRef = issue.checkId === 'terminology.termbase' && issue.reference?.kind === 'termbase' ? issue.reference : null;
   useEffect(() => setEdit(null), [issue.id]);
   const toast = useAppStore((s) => s.toast);
   const noteDocumentChange = useAppStore((s) => s.noteDocumentChange);
@@ -176,8 +186,8 @@ export function IssueInspector({
     <aside className="inspector" aria-label="Issue details">
       <div className="inspector-header">
         <div className="inspector-badges">
-          <SeverityBadge severity={issue.severity} />
-          <span className="inspector-check">
+          {isFinding ? <SeverityBadge severity={issue.severity} /> : <Badge tone="neutral">No QA findings</Badge>}
+          <span className="inspector-check" hidden={!isFinding}>
             {categoryLabel(issue.categoryId)} · {checkLabel(issue.checkId, customRules)}
           </span>
           {issue.origin === 'ai' && <AiBadge confidence={issue.aiConfidence} />}
@@ -195,7 +205,7 @@ export function IssueInspector({
       </div>
 
       <div className="inspector-body">
-        <h2 className="inspector-title">{issue.message}</h2>
+        <h2 className="inspector-title">{isFinding ? issue.message : `Segment ${issue.segmentNumber}`}</h2>
         <button type="button" className="inspector-location" onClick={() => onCopy('location')} title="Copy location">
           <MapPin size={13} aria-hidden />
           <FileName name={issue.fileName} />
@@ -310,19 +320,10 @@ export function IssueInspector({
                       ? 'Applied to the open Trados document. The findings of this segment are re-checked when the document is saved.'
                       : 'Saved to the file and re-checked: the findings of this segment are up to date.'}
                 </p>
-                {match && file && (
+                {file && (
                   <div className="inline-note">
-                    <span>{match === 'source' ? 'Other segments with this source text may still use another translation.' : 'Other segments with this source text may still use the previous translation.'}</span>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      loading={applying}
-                      onClick={() => {
-                        setApplying(true);
-                        void applyEditToMatching(file, edit.before, edit.segment, match).finally(() => setApplying(false));
-                      }}
-                      title="Finds the matching segments in the project and asks before changing them"
-                    >
+                    <span>{match === 'target' ? 'Other segments with this source text may still use the previous translation.' : 'Other segments with this source text may still use another translation.'}</span>
+                    <Button variant="secondary" size="sm" icon={CopyCheck} onClick={() => toMatching({ before: edit.before, after: edit.segment })} title="Lists the matching segments of the project for review before anything is changed">
                       Apply to matching segments
                     </Button>
                   </div>
@@ -332,6 +333,8 @@ export function IssueInspector({
           </section>
         )}
 
+        {isFinding && (
+        <>
         <section className="inspector-section">
           <h3>Detected issue</h3>
           <p className="inspector-text">{issue.detail}</p>
@@ -342,7 +345,36 @@ export function IssueInspector({
           <p className="inspector-text">{issue.expected}</p>
         </section>
 
+        {termRef && file && services.documents.canEdit && (
+          <section className="inspector-section">
+            <div className="inline-note">
+              <span>Other segments of the project may also use another translation of “{termRef.source}”.</span>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={BookCheck}
+                onClick={() =>
+                  openTermCorrection({
+                    termbase: termRef.resource,
+                    entryId: termRef.entryId,
+                    sourceTerms: [termRef.source],
+                    targetLanguages: [issue.targetLanguage],
+                    approved: termRef.terms ?? [],
+                    forbidden: termRef.forbidden ?? [],
+                    definition: termRef.definition,
+                  })
+                }
+                title="Bulk Termbase Correction: finds every segment of the project with this term and proposes corrections for review"
+              >
+                Correct in the project…
+              </Button>
+            </div>
+          </section>
+        )}
+
         <FindingExplanation key={issue.id} issue={issue} />
+        </>
+        )}
 
         {issue.relatedSegments && issue.relatedSegments.length > 0 && (
           <section className="inspector-section">
@@ -398,8 +430,9 @@ export function IssueInspector({
           </section>
         )}
 
-        <InspectorHistory issue={issue} />
+        {isFinding && <InspectorHistory issue={issue} />}
 
+        {isFinding && (
         <section className="inspector-section suggestion">
           <div className="inspector-section-head">
             <h3>
@@ -432,7 +465,9 @@ export function IssueInspector({
           </p>
         </section>
 
-        {aiEnabled && services.ai.suggestFixes && project && file && <AiSuggestions issue={issue} siblings={siblings} project={project} file={file} sourceLanguage={sourceLanguage} onEdit={() => void startEdit()} />}
+        )}
+
+        {isFinding && aiEnabled && services.ai.suggestFixes && project && file && <AiSuggestions issue={issue} siblings={siblings} project={project} file={file} sourceLanguage={sourceLanguage} onEdit={() => void startEdit()} />}
 
         {issue.origin === 'ai' && (
           <section className="inspector-section ai-explain">
@@ -542,6 +577,7 @@ export function IssueInspector({
         </section>
 
         {/* The status is set with the buttons below (R, I, U) and shown in the table. */}
+        {isFinding && (
         <section className="inspector-section">
           <label className="note-field">
             <span className="field-label">Reviewer note</span>
@@ -555,10 +591,11 @@ export function IssueInspector({
             />
           </label>
         </section>
+        )}
       </div>
 
       <div className="inspector-actions">
-        {issue.status === 'reviewed' ? (
+        {isFinding && (issue.status === 'reviewed' ? (
           <Button variant="secondary" icon={RotateCcw} onClick={() => onStatus('open')}>
             Reopen <Kbd>U</Kbd>
           </Button>
@@ -566,8 +603,8 @@ export function IssueInspector({
           <Button variant="primary" icon={CircleCheck} onClick={() => onStatus('reviewed')}>
             Mark as Reviewed <Kbd>R</Kbd>
           </Button>
-        )}
-        {issue.status === 'ignored' ? (
+        ))}
+        {isFinding && (issue.status === 'ignored' ? (
           <Button variant="secondary" icon={RotateCcw} onClick={() => onStatus('open')}>
             Un-ignore
           </Button>
@@ -575,7 +612,8 @@ export function IssueInspector({
           <Button variant="secondary" icon={EyeOff} onClick={() => onStatus('ignored')}>
             Ignore <Kbd>I</Kbd>
           </Button>
-        )}
+        ))}
+        {isFinding && (
         <Popover
           placement="up"
           trigger={({ open, toggle }) => (
@@ -601,10 +639,14 @@ export function IssueInspector({
             />
           )}
         </Popover>
+        )}
         {services.documents.canEdit && (
           <div className="inspector-copy">
             <Button variant="ghost" size="sm" icon={PencilLine} disabled={edit?.state === 'loading' || edit?.state === 'editing'} onClick={() => void startEdit()}>
               Edit translation
+            </Button>
+            <Button variant="ghost" size="sm" icon={CopyCheck} onClick={() => toMatching()} title="Applies this segment's current translation to the other segments with the same source text, after you review them">
+              Apply to matching segments
             </Button>
             <Button variant="ghost" size="sm" icon={SquarePen} onClick={() => void openInEditor(issue.fileId, segmentRef)}>
               Open in Trados Editor

@@ -6391,3 +6391,112 @@ button.related-open:hover {
 .tm-group .tm-group-table th:nth-child(6) {
   width: 190px;
 }
+
+/* Bulk corrections (Apply to matching segments, Bulk Termbase Correction): progress, the entry, the review list. */
+.corr-dialog .modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.corr-dialog .inline-note {
+  margin: 0;
+}
+.corr-progress,
+.corr-scan,
+.corr-review,
+.corr-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.corr-progress p,
+.corr-scan p,
+.corr-reason,
+.corr-empty {
+  margin: 0;
+}
+.corr-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 24px;
+}
+.corr-entry .corr-entry-terms {
+  flex: 1;
+  min-width: 260px;
+}
+.corr-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.corr-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.corr-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.corr-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 56vh;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.corr-row {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-1);
+}
+.corr-row.is-chosen {
+  border-color: var(--accent);
+}
+.corr-row.is-correct,
+.corr-row.is-skipped {
+  background: var(--surface-2);
+}
+.corr-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.corr-loc {
+  display: inline-flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+.corr-texts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px 10px;
+  margin: 0;
+}
+.corr-texts dt {
+  padding-top: 2px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+.corr-texts dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.corr-edit {
+  width: 100%;
+}

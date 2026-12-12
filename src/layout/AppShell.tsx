@@ -22,6 +22,8 @@ import { TranslationMemoriesScreen } from '../screens/tms/TranslationMemoriesScr
 import { AiSettingsScreen } from '../screens/ai/AiSettingsScreen';
 import { SettingsScreen } from '../screens/settings/SettingsScreen';
 import { CommandPalette } from './CommandPalette';
+import { MatchingCorrectionDialog } from '../screens/results/MatchingCorrectionDialog';
+import { TermCorrectionDialog } from '../screens/results/TermCorrectionDialog';
 import { HostBanner } from './HostBanner';
 import { SelectProjectDialog } from './SelectProjectDialog';
 import { ShortcutsDialog } from './ShortcutsDialog';
@@ -143,6 +145,9 @@ export function AppShell() {
       <SelectProjectDialog />
       <CommandPalette onToggleSidebar={SIDEBAR_IN_VIEW ? toggleSidebar : undefined} />
       <ShortcutsDialog />
+      {/* Over every screen: a scan, generation or apply goes on while you look elsewhere. */}
+      <MatchingCorrectionDialog />
+      <TermCorrectionDialog />
       <ConfirmDialog />
       <Toaster />
     </div>

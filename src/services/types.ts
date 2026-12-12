@@ -124,6 +124,8 @@ export interface AiService {
   review?(request: AiReviewRequest, onProgress: (done: number, total: number) => void): Promise<AiReviewResult>;
   /** A corrected translation for one segment, with the tag markers unchanged. */
   fixSegment?(request: AiFixRequest): Promise<{ translation: string; explanation: string }>;
+  /** Bulk Termbase Correction: the segment's terminology made to follow a termbase entry, nothing else changed. */
+  correctTerm?(request: AiTermRequest): Promise<AiTermResult>;
   /** Translation context: an explanation of a segment in its context and, when it should change, a suggestion. Nothing is written. */
   explainSegment?(request: AiExplainRequest): Promise<{ explanation: string; suggestion?: string }>;
   /** Assisted resolution: whether a finding is a real error, and alternative translations, each with why. Nothing is written. */
@@ -192,6 +194,27 @@ export interface AiFixRequest {
   problems: string[];
   /** As AiReviewRequest.method. */
   method?: AiAuthMethod;
+}
+
+/** Bulk Termbase Correction: one segment's terminology corrected after a termbase entry, the entry being the authority. */
+export interface AiTermRequest {
+  sourceLanguage: string;
+  targetLanguage: string;
+  source: string;
+  /** The translation with tag markers, as Edit translation shows it. */
+  translation: string;
+  /** What each numbered marker stands for. */
+  legend: string[];
+  term: { source: string; approved: string[]; forbidden: string[]; preferred?: string; definition?: string };
+  method?: AiAuthMethod;
+  signal?: AbortSignal;
+}
+
+/** corrected: the term fixed; alreadyCorrect: an approved form is used already; review: the model is not sure. */
+export interface AiTermResult {
+  status: 'corrected' | 'alreadyCorrect' | 'review';
+  translation: string;
+  reason: string;
 }
 
 /** A segment with its context, for an explanation (Translation context). Texts with their tags as text. */

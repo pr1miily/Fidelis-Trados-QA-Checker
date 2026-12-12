@@ -354,6 +354,8 @@ namespace Martell.TradosPlugin
                             ["definition"] = entry.Definition,
                             ["details"] = entry.Details,
                             ["termbase"] = context.Name,
+                            // The entry's number: Bulk Termbase Correction follows one entry through the project.
+                            ["entryId"] = result.Id,
                             ["score"] = result.Score,
                         });
                     }

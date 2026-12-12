@@ -48,6 +48,7 @@ export function AiSettingsScreen() {
   const toast = useAppStore((s) => s.toast);
   const confirm = useAppStore((s) => s.confirm);
   const connections = useAppStore((s) => s.aiConnections);
+  const navigate = useAppStore((s) => s.navigate);
   const refreshAiConnections = useAppStore((s) => s.refreshAiConnections);
   const [connecting, setConnecting] = useState<AiProviderId | null>(null);
   const [welcome, setWelcome] = useState(false);
@@ -560,7 +561,16 @@ export function AiSettingsScreen() {
 
           {/* Side by side; one column on narrow screens (.grid-2). */}
           <div className="grid-2">
-            <Card title="AI functions" icon={Layers} subtitle="What the AI review looks for. The AI checks of the QA profile decide which run.">
+            <Card
+              title="AI findings"
+              icon={Layers}
+              subtitle="What each AI finding includes. Which AI checks run, and their severity, is set in the QA profile (QA Configuration, AI-assisted checks)."
+              actions={
+                <Button variant="ghost" size="sm" onClick={() => navigate('config')}>
+                  Open QA Configuration
+                </Button>
+              }
+            >
               <ul className="feature-list">
                 {features.map((feature) => (
                   <li key={feature.id} className={cx('feature-item', !draft.features[feature.id] && 'is-off')}>

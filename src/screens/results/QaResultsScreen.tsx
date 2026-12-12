@@ -344,6 +344,8 @@ export function QaResultsScreen({ review = false }: { review?: boolean }) {
   const selected = selectedRow?.segment;
   // A segment row has no finding: no details panel, no review actions.
   const selectedFinding = selectedRow?.findings.find((f) => f.id === selectedIssueId) ?? selectedRow?.findings[0];
+  // Translation's details panel: the finding, or a segment without findings (Same Source, All segments) to edit and apply to matching segments.
+  const inspected = selectedFinding ?? (review ? selected : undefined);
   useEffect(() => {
     if (selectedRow) setSticky((s) => (s?.key === selectedRow.id && s.filters === filters ? s : { key: selectedRow.id, filters }));
   }, [selectedRow, filters]);
@@ -1010,7 +1012,7 @@ export function QaResultsScreen({ review = false }: { review?: boolean }) {
               project={project}
               segment={lookupSegment}
               onOpenEditor={
-                selectedFinding
+                inspected
                   ? () => {
                       setInspectorOpen(true);
                       setEditRequested(true);
@@ -1186,7 +1188,7 @@ export function QaResultsScreen({ review = false }: { review?: boolean }) {
 
           <AiFixBanner />
 
-          <div className={cx('results-split', review && inspectorOpen && selectedFinding && 'has-inspector')} ref={splitRef} style={panel.style}>
+          <div className={cx('results-split', review && inspectorOpen && inspected && 'has-inspector')} ref={splitRef} style={panel.style}>
             <div className="results-table card" ref={tableRef}>
               {issuesLoading || waiting ? (
                 <div className="center-pad">
@@ -1209,7 +1211,7 @@ export function QaResultsScreen({ review = false }: { review?: boolean }) {
                   onActivate={(row) => {
                     if (review) {
                       if (row.id !== selectedRow?.id) selectIssue(firstOf(row));
-                      if (!noFindings(row)) setInspectorOpen(true);
+                      setInspectorOpen(true);
                     } else openInTranslation(row.id === selectedRow?.id && selectedIssueId ? selectedIssueId : firstOf(row));
                   }}
                   sort={sort}
@@ -1289,7 +1291,7 @@ export function QaResultsScreen({ review = false }: { review?: boolean }) {
                   }
                 />
               )}
-              {review && !inspectorOpen && selectedFinding && (
+              {review && !inspectorOpen && inspected && (
                 <button type="button" className="inspector-reopen" onClick={() => setInspectorOpen(true)}>
                   Show details <kbd className="kbd">Enter</kbd>
                 </button>
@@ -1300,15 +1302,15 @@ export function QaResultsScreen({ review = false }: { review?: boolean }) {
                 </p>
               )}
             </div>
-            {review && inspectorOpen && selectedFinding && <SplitHandle containerRef={splitRef} width={panel.width} onChange={panel.setWidth} />}
-            {review && inspectorOpen && selectedFinding && (
+            {review && inspectorOpen && inspected && <SplitHandle containerRef={splitRef} width={panel.width} onChange={panel.setWidth} />}
+            {review && inspectorOpen && inspected && (
               <IssueInspector
-                issue={selectedFinding}
-                segmentFindings={selectedRow?.findings ?? [selectedFinding]}
+                issue={inspected}
+                segmentFindings={selectedRow?.findings ?? [inspected]}
                 onSelectFinding={selectIssue}
                 position={selectedIndex + 1}
                 total={rows.length}
-                filePath={filePaths.get(selectedFinding.fileId)}
+                filePath={filePaths.get(inspected.fileId)}
                 sourceLanguage={run.sourceLanguage}
                 onClose={() => {
                   setInspectorOpen(false);
@@ -1316,9 +1318,9 @@ export function QaResultsScreen({ review = false }: { review?: boolean }) {
                 }}
                 onPrev={() => selectAt(selectedIndex - 1)}
                 onNext={() => selectAt(selectedIndex + 1)}
-                onStatus={(status) => void applyStatus([selectedFinding], status)}
-                onAddIgnoreRule={() => setIgnoreTarget(selectedFinding)}
-                onCopy={(what) => void copy(selectedFinding, what)}
+                onStatus={(status) => selectedFinding && void applyStatus([selectedFinding], status)}
+                onAddIgnoreRule={() => selectedFinding && setIgnoreTarget(selectedFinding)}
+                onCopy={(what) => void copy(inspected, what)}
                 editRequested={editRequested}
                 onEditStarted={() => setEditRequested(false)}
                 onOpenRelated={openRelated}

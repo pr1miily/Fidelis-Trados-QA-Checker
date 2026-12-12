@@ -1,7 +1,7 @@
 {
   "name": "martell",
   "productName": "Fidelis",
-  "version": "0.21.2",
+  "version": "0.22.0",
   "description": "QA checker for Trados Studio 2024 projects: Trados Studio plug-in.",
   "private": true,
   "type": "module",

@@ -23,7 +23,7 @@ Source: [`src/services/ai/aiService.ts`](../../src/services/ai/aiService.ts), [`
 |---|---|
 | AI assistance | *Enable AI assistance* switch; *Provider* list showing what is set up for each provider (for example *DeepSeek (default) · key stored*); for the chosen provider: *Sign in with* (OpenAI only: API key or ChatGPT account), region or endpoint, workspace ID (Qwen), model list with *Refresh*, reasoning setting, API key field with *Remove key*, *Test connection* and its result, *Set as default*, *Withdraw text sharing* |
 | Status | Default connection, last test, model |
-| AI functions | What the review looks for (mistranslations, omissions and additions, contextual terminology, suspicious translations, neighbouring segments, explanations, suggested corrections). The AI checks enabled in the QA profile decide which run. |
+| AI findings | What each AI finding includes: an explanation, a suggested correction. Which AI checks run (mistranslations, omissions and additions, contextual terminology, suspicious translations, contextual comparison) and their severity is set only in the QA profile (QA Configuration, *AI-assisted checks*); *Contextual comparison* sends the neighbouring segments even when *Include neighbouring segments as context* is off. |
 | Data sent to the provider | *Segments to review*: flagged by the rule-based checks only (default) or all in scope; *Include neighbouring segments as context* (on); *Segments per request* (25) |
 | Usage limits | *Time limit per request* (300 s), *Max segments per QA run* (2,000), *Max requests per minute* (60), *Monthly token budget* (2,000,000), *Skip AI checks when a limit is reached* (on) |
 | Usage this month | Tokens, requests, segments reviewed (counted on this computer) |

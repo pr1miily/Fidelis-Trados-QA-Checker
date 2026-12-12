@@ -8,6 +8,8 @@ export interface TermHit {
   /** Target-language terms of the entry. Empty when the entry has no translation. */
   targetTerms: string[];
   termbase: string;
+  /** The entry's number in the termbase (absent from plug-ins before 0.22.0). */
+  entryId?: number;
   /** Target terms marked forbidden by a field of the termbase (only termbases that have such a field). */
   forbiddenTerms?: string[];
   /** For the Translation panel: the entry's definition and each target term's field values. */
@@ -52,6 +54,7 @@ const referenceOf = (hit: TermHit): ResourceReference => ({
   terms: hit.targetTerms,
   forbidden: hit.forbiddenTerms?.length ? hit.forbiddenTerms : undefined,
   definition: hit.definition ?? undefined,
+  ...(hit.entryId !== undefined ? { entryId: hit.entryId } : {}),
 });
 
 /** Termbase terms of the source whose approved translation is not in the target. */
