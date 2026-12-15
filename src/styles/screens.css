@@ -6401,6 +6401,20 @@ button.related-open:hover {
 .corr-dialog .inline-note {
   margin: 0;
 }
+/* Only the review list gives way when the dialog is full: a scroll container (the basis switch) would otherwise shrink to a sliver. */
+.corr-dialog .modal-body > * {
+  flex-shrink: 0;
+}
+.corr-dialog .modal-body > .corr-review {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.corr-dialog .corr-review .corr-list {
+  flex: 1 1 auto;
+  min-height: 160px;
+}
 .corr-progress,
 .corr-scan,
 .corr-review,
