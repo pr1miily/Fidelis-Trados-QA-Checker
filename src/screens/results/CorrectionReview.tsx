@@ -135,7 +135,8 @@ export function CorrectionReview({
       ) : (
         <ul className="corr-list">
           {visible.slice(0, shown).map((row) => {
-            const diff = row.proposal !== row.original ? diffWords(row.original, row.proposal) : null;
+            // Spaces too: a spacing or invisible-character correction must show what changes.
+            const diff = row.proposal !== row.original ? diffWords(row.original, row.proposal, { spaces: true }) : null;
             const canChoose = selectable(row) && !disabled;
             const isEditing = editing === row.key && canChoose;
             return (

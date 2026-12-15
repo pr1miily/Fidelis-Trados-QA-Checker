@@ -101,8 +101,11 @@ export function highlightSpans(text: string, findings: { id: string; ranges: Tex
   return spans;
 }
 
-/** Word-level diff: the parts of each text outside their longest common sequence of words, spaces and signs. */
-export function diffWords(a: string, b: string): { a: TextRange[]; b: TextRange[] } {
+/**
+ * Word-level diff: the parts of each text outside their longest common sequence of words, spaces and signs.
+ * `spaces`: changed spaces and invisible characters are marked too (a correction of spacing only shows).
+ */
+export function diffWords(a: string, b: string, options: { spaces?: boolean } = {}): { a: TextRange[]; b: TextRange[] } {
   const tokens = (text: string) => [...text.matchAll(/[\p{L}\p{N}\p{M}]+|\s+|./gsu)].map((m) => ({ text: m[0], start: m.index, end: m.index + m[0].length }));
   const x = tokens(a);
   const y = tokens(b);
@@ -116,8 +119,8 @@ export function diffWords(a: string, b: string): { a: TextRange[]; b: TextRange[
   const ra: TextRange[] = [];
   const rb: TextRange[] = [];
   const mark = (list: TextRange[], t: { text: string; start: number; end: number }) => {
-    // Spaces are left out: a highlighted space would show as a whitespace marker.
-    if (!t.text.trim()) return;
+    // Spaces are left out unless asked for: a highlighted space shows as a whitespace marker.
+    if (!options.spaces && !t.text.trim()) return;
     const last = list[list.length - 1];
     if (last && last.end === t.start) last.end = t.end;
     else list.push({ start: t.start, end: t.end });

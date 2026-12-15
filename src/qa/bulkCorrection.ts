@@ -116,7 +116,11 @@ export function planMatching(files: { file: ProjectFile; segments: DocumentSegme
         items.push(item('skipped', 'Has the previous translation, but another source text'));
         continue;
       }
-      if (sameTextKey(segment.target) === sameTextKey(origin.after.target)) {
+      const sameTags = own.markers.join(' ') === edited.markers.join(' ');
+      const proposal = sameTags ? withMarkers(parsed.texts, own.markers) : null;
+      // Exactly the new translation: every character, space, invisible character and tag place. A double space, a
+      // no-break space, a case or punctuation difference left in it is not "already correct".
+      if (proposal === own.text) {
         items.push(item('correct', 'Already has this translation'));
         continue;
       }
@@ -125,18 +129,69 @@ export function planMatching(files: { file: ProjectFile; segments: DocumentSegme
         items.push(item('skipped', why));
         continue;
       }
-      if (own.markers.join(' ') !== edited.markers.join(' ')) {
-        items.push(item('skipped', 'Has other tags than the edited segment: correct it in Edit translation'));
+      if (proposal === null) {
+        items.push(item('skipped', `Its tags (${own.markers.join(' ') || 'none'}) are not the edited segment’s (${edited.markers.join(' ') || 'none'}): correct it in Edit translation`));
         continue;
       }
-      const proposal = withMarkers(parsed.texts, own.markers);
       const same = sameTextKey(segment.source) === sameTextKey(origin.before.source) ? 'Same source text' : 'Same source text (other spacing or end punctuation)';
+      const kinds = differenceKinds(own.text, proposal, own.markers);
+      const only = kinds.includes('wording') ? '' : `: ${kinds.join(', ')} only`;
       if (sourceNear) items.push(item('review', 'The source differs in case or tags: check that this translation fits', proposal));
       else if (!stripTags(segment.target).trim()) items.push(item('ready', `${same} · not translated yet`, proposal));
-      else items.push(item('ready', `${same} · ${basis === 'previous' ? 'had the previous translation' : 'another translation'}`, proposal));
+      else items.push(item('ready', `${same} · ${basis === 'previous' ? 'had the previous translation' : 'another translation'}${only}`, proposal));
     }
   }
   return items;
+}
+
+/** Invisible format characters: soft hyphen, zero-width space and joiners, direction marks, word joiner, BOM. */
+const INVISIBLE = /[­​-‏⁠﻿]/u;
+export type DifferenceKind = 'wording' | 'case' | 'punctuation' | 'spacing' | 'invisible characters' | 'tag positions';
+const KIND_ORDER: DifferenceKind[] = ['wording', 'case', 'punctuation', 'spacing', 'invisible characters', 'tag positions'];
+
+/**
+ * What differs between two editable translations of one segment (tags as `markers`): the words, only their case,
+ * punctuation and symbols, spacing (doubled, missing, no-break or other spaces), invisible characters, or where the
+ * tags are. Empty when the texts are the same.
+ */
+export function differenceKinds(before: string, after: string, markers: string[] = []): DifferenceKind[] {
+  if (before === after) return [];
+  const marker = [...new Set(markers)].sort((x, y) => y.length - x.length).map((m) => `${m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|`).join('');
+  const token = new RegExp(`${marker}[\\p{L}\\p{M}\\p{N}]+|[\\s\\u00AD\\u200B-\\u200F\\u2060\\uFEFF]+|.`, 'gsu');
+  const x = before.match(token) ?? [];
+  const y = after.match(token) ?? [];
+  // shortcut: very long segments are not compared token by token; reported as other wording (checked in review).
+  if (x.length * y.length > 250_000) return ['wording'];
+  const lcs = Array.from({ length: x.length + 1 }, () => new Uint16Array(y.length + 1));
+  for (let i = x.length - 1; i >= 0; i--) for (let j = y.length - 1; j >= 0; j--) lcs[i][j] = x[i] === y[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+  const kinds = new Set<DifferenceKind>();
+  const changed = (t: string) => {
+    if (markers.includes(t)) kinds.add('tag positions');
+    else if (/^[\s­​-‏⁠﻿]+$/u.test(t)) {
+      if (INVISIBLE.test(t)) kinds.add('invisible characters');
+      if (/[^\S﻿]/u.test(t)) kinds.add('spacing');
+    } else if (!/[\p{L}\p{M}\p{N}]/u.test(t)) kinds.add('punctuation');
+  };
+  let i = 0;
+  let j = 0;
+  while (i < x.length && j < y.length) {
+    if (x[i] === y[j]) {
+      i++;
+      j++;
+    } else if (lcs[i + 1][j] >= lcs[i][j + 1]) changed(x[i++]);
+    else changed(y[j++]);
+  }
+  while (i < x.length) changed(x[i++]);
+  while (j < y.length) changed(y[j++]);
+  // The words as one run of letters and digits (tags out): another order or other words is wording, "Save" and
+  // "save" case; the same run split elsewhere ("a b" and "ab") is spacing.
+  const words = (text: string) => markers.reduce((t, m) => t.split(m).join(''), text).replace(/[^\p{L}\p{M}\p{N}]/gu, '');
+  const [a, b] = [words(before), words(after)];
+  if (a !== b) kinds.add(a.toLocaleLowerCase() === b.toLocaleLowerCase() ? 'case' : 'wording');
+  else if (kinds.size === 0) kinds.add('spacing');
+  // Other or moved words take their spaces with them: no separate spacing difference then.
+  if (kinds.has('wording')) kinds.delete('spacing');
+  return KIND_ORDER.filter((k) => kinds.has(k));
 }
 
 // ------------------------------------------------------------------ Bulk Termbase Correction

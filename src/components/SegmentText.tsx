@@ -17,11 +17,20 @@ const WHITESPACE: Record<string, { mark: string; title: string }> = {
   ' ': { mark: '°', title: 'No-break space (U+00A0)' },
   ' ': { mark: '°', title: 'Narrow no-break space (U+202F)' },
   '\t': { mark: '→', title: 'Tab' },
+  // Invisible characters: shown only inside a highlight (a finding or a correction about them).
+  '\u00AD': { mark: '¬', title: 'Soft hyphen (U+00AD)' },
+  '\u200B': { mark: '◦', title: 'Zero-width space (U+200B)' },
+  '\u200C': { mark: '◦', title: 'Zero-width non-joiner (U+200C)' },
+  '\u200D': { mark: '◦', title: 'Zero-width joiner (U+200D)' },
+  '\u200E': { mark: '◦', title: 'Left-to-right mark (U+200E)' },
+  '\u200F': { mark: '◦', title: 'Right-to-left mark (U+200F)' },
+  '\u2060': { mark: '◦', title: 'Word joiner (U+2060)' },
+  '\uFEFF': { mark: '◦', title: 'Zero-width no-break space (U+FEFF)' },
 };
 
-/** Whitespace is worth marking when it is the issue itself: leading/trailing, doubled or special spaces. */
+/** Whitespace is worth marking when it is the issue itself: leading/trailing, doubled or special spaces, invisible characters. */
 function hasNotableWhitespace(text: string): boolean {
-  return /^\s+$|^\s|\s$|\s\s|[  \t]/.test(text);
+  return /^\s+$|^\s|\s$|\s\s|[  \t\u00AD\u200B-\u200F\u2060\uFEFF]/.test(text);
 }
 
 function renderText(text: string, showWhitespace: boolean, keyPrefix: string): ReactNode {
